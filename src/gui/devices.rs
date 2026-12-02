@@ -11,9 +11,6 @@ impl App {
             ui.horizontal(|ui| {
                 ui.vertical(|ui| page_header(ui, "Devices", "Your virtual Android devices. Double-click a device to open it."));
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                    if primary_button(ui, "+  New device").clicked() {
-                        self.open_wizard();
-                    }
                     ui.add(egui::TextEdit::singleline(&mut self.search).hint_text("🔍 Search").desired_width(180.0));
                 });
             });
@@ -36,7 +33,10 @@ impl App {
             ui.horizontal(|ui| {
                 ui.add_space(36.0);
                 for (t, w) in ["NAME", "ANDROID", "DEVICE", "HARDWARE", "ADB"].iter().zip(cols) {
-                    ui.add_sized([w, 18.0], egui::Label::new(RichText::new(*t).small().strong().color(MUTED)).halign(egui::Align::Min));
+                    ui.allocate_ui_with_layout(egui::vec2(w, 18.0), egui::Layout::left_to_right(egui::Align::Center), |ui| {
+                        ui.set_min_width(w);
+                        ui.label(RichText::new(*t).small().strong().color(MUTED));
+                    });
                 }
             });
             ui.separator();
@@ -56,6 +56,14 @@ impl App {
                                 Some((a, b)) => {
                                     ui.label(RichText::new(format!("Downloading {title}")).color(MUTED));
                                     ui.add(egui::ProgressBar::new(*a as f32 / (*b).max(1) as f32).desired_width(340.0).text(self.dl_label(&img)));
+                                    if let Some(i) = catalog::image(&img) {
+                                        if ui.button("⏸ Pause").on_hover_text("Stop now; the download continues from here next time").clicked() {
+                                            qemu::stop_download(i, false);
+                                        }
+                                        if ui.button("✖ Cancel").on_hover_text("Stop and delete what was downloaded").clicked() {
+                                            self.confirm = Some(("dlcancel".into(), i.id.into(), i.title.into()));
+                                        }
+                                    }
                                 }
                                 None => {
                                     ui.label(RichText::new("Creating...").color(MUTED));
@@ -275,6 +283,10 @@ impl App {
             "delete" => format!("Delete device '{name}' and everything installed on it?\nThis cannot be undone."),
             "apply" => format!("Restore '{name}' to snapshot '{tag}'?\nChanges made since then are lost."),
             "image" => format!("Delete the downloaded {tag}? You can download it again later."),
+            "dlcancel" if self.downloads.contains_key(&name) => {
+                format!("Stop downloading {tag} and delete what was downloaded so far?\nUse Pause instead to continue later.")
+            }
+            "dlcancel" => format!("Delete the partly downloaded {tag}?"),
             _ => format!("Delete snapshot '{tag}'?"),
         };
         let mut done = false;
@@ -285,8 +297,17 @@ impl App {
             ui.label(text);
             ui.add_space(10.0);
             ui.horizontal(|ui| {
-                if ui.add(egui::Button::new(RichText::new("Confirm").color(Color32::WHITE)).fill(ERR.linear_multiply(0.8))).clicked() {
+                let (yes, no) = match kind.as_str() {
+                    "dlcancel" if self.downloads.contains_key(&name) => ("Stop and delete", "Keep downloading"),
+                    "dlcancel" => ("Delete", "Keep it"),
+                    _ => ("Confirm", "Cancel"),
+                };
+                if ui.add(egui::Button::new(RichText::new(yes).color(Color32::WHITE)).fill(ERR.linear_multiply(0.8))).clicked() {
                     let msg = match kind.as_str() {
+                        "dlcancel" => catalog::image(&name).ok_or("unknown image".to_string()).map(|i| {
+                            qemu::stop_download(i, true);
+                            format!("{} download cancelled and deleted", i.title)
+                        }),
                         "delete" => qemu::delete(&name),
                         "apply" => qemu::snapshot_apply(&name, &tag).map(|_| format!("snapshot '{tag}' restored")),
                         "image" => catalog::image(&name).ok_or("unknown image".to_string()).and_then(qemu::delete_image),
@@ -298,7 +319,7 @@ impl App {
                     }
                     done = true;
                 }
-                if ui.button("Cancel").clicked() {
+                if ui.button(no).clicked() {
                     done = true;
                 }
             });

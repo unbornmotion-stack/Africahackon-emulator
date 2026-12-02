@@ -16,8 +16,8 @@ use std::collections::BTreeSet;
 use std::fs::{File, OpenOptions};
 use std::io::{Read, Seek, SeekFrom, Write};
 use std::path::{Path, PathBuf};
-use std::process::Stdio;
-use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::process::{Child, Stdio};
+use std::sync::atomic::{AtomicBool, AtomicU64, AtomicU8, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
@@ -46,6 +46,54 @@ const SF_MIRRORS: &[&str] = &[
 const NULL: &str = "NUL";
 #[cfg(not(windows))]
 const NULL: &str = "/dev/null";
+
+/// Downloads in progress: destination -> stop request (0 = run, 1 = pause, 2 = cancel and delete).
+static ACTIVE: Mutex<Vec<(PathBuf, Arc<AtomicU8>)>> = Mutex::new(Vec::new());
+pub const STOPPED: &str = "download paused";
+pub const CANCELLED: &str = "download cancelled";
+
+/// Ask a running download to stop. `discard` also deletes what was downloaded so far.
+/// If nothing is downloading, `discard` just deletes the partial file.
+pub fn stop(dest: &Path, discard: bool) {
+    let found = ACTIVE.lock().unwrap().iter().find(|(p, _)| p == dest).map(|(_, f)| f.clone());
+    match found {
+        Some(f) => f.store(if discard { 2 } else { 1 }, Ordering::Relaxed),
+        None if discard => remove_partial(dest),
+        None => {}
+    }
+}
+
+fn remove_partial(dest: &Path) {
+    if !ok_path(dest).exists() {
+        let _ = std::fs::remove_file(dest);
+        let _ = std::fs::remove_file(parts_path(dest));
+    }
+}
+
+/// Registers the download for `stop()` and unregisters it when dropped.
+struct Active(PathBuf, Arc<AtomicU8>);
+impl Active {
+    fn new(dest: &Path) -> Self {
+        let f = Arc::new(AtomicU8::new(0));
+        ACTIVE.lock().unwrap().push((dest.to_path_buf(), f.clone()));
+        Active(dest.to_path_buf(), f)
+    }
+    fn check(&self) -> Result<(), String> {
+        match self.1.load(Ordering::Relaxed) {
+            0 => Ok(()),
+            1 => Err(STOPPED.into()),
+            _ => Err(CANCELLED.into()),
+        }
+    }
+}
+impl Drop for Active {
+    fn drop(&mut self) {
+        ACTIVE.lock().unwrap().retain(|(p, _)| p != &self.0);
+        if self.1.load(Ordering::Relaxed) == 2 {
+            remove_partial(&self.0);
+        }
+    }
+}
 
 fn parts_path(dest: &Path) -> PathBuf {
     dest.with_extension("parts")
@@ -139,7 +187,12 @@ pub fn fetch(url: &str, dest: &Path, total: u64, md5: Option<&str>, progress: &d
     if let Some(d) = dest.parent() {
         std::fs::create_dir_all(d).map_err(|e| e.to_string())?;
     }
+    if ACTIVE.lock().unwrap().iter().any(|(p, _)| p == dest) {
+        return Err("this image is already downloading".into());
+    }
+    let active = Active::new(dest);
     let sources = fastest_sources(url, log);
+    active.check()?;
     if sources.is_empty() {
         return Err("could not reach any download mirror; check your internet connection and try again".into());
     }
@@ -168,19 +221,23 @@ pub fn fetch(url: &str, dest: &Path, total: u64, md5: Option<&str>, progress: &d
     let parts_file = Arc::new(Mutex::new(OpenOptions::new().append(true).open(&parts).map_err(|e| e.to_string())?));
     let failures = Arc::new(AtomicU64::new(0));
     let stop = Arc::new(AtomicBool::new(false));
+    let request = active.1.clone();
+    // running curl processes, so a pause/cancel can end them at once
+    let children: Arc<Mutex<Vec<(usize, Child)>>> = Arc::new(Mutex::new(Vec::new()));
     let sources = Arc::new(sources);
 
     let workers: Vec<_> = (0..CONNECTIONS)
         .map(|w| {
-            let (queue, got, parts_file, failures, stop, sources) =
-                (queue.clone(), got.clone(), parts_file.clone(), failures.clone(), stop.clone(), sources.clone());
+            let (queue, got, parts_file, failures, stop, sources, request) =
+                (queue.clone(), got.clone(), parts_file.clone(), failures.clone(), stop.clone(), sources.clone(), request.clone());
+            let children = children.clone();
             let dest = dest.to_path_buf();
             std::thread::spawn(move || -> Result<(), String> {
                 let mut file = OpenOptions::new().write(true).open(&dest).map_err(|e| e.to_string())?;
                 // the fastest mirror gets the extra connections
                 let mut src = if w < sources.len() { w } else { 0 };
                 let mut buf = vec![0u8; 256 << 10];
-                while !stop.load(Ordering::Relaxed) {
+                while !stop.load(Ordering::Relaxed) && request.load(Ordering::Relaxed) == 0 {
                     let Some(i) = queue.lock().unwrap().pop() else { return Ok(()) };
                     let (start, len) = (i * PIECE, piece_len(i, total));
                     let range = format!("{}-{}", start, start + len - 1);
@@ -195,10 +252,11 @@ pub fn fetch(url: &str, dest: &Path, total: u64, md5: Option<&str>, progress: &d
                             .spawn()
                             .map_err(|e| format!("run curl: {e}"))?;
                         let mut out = child.stdout.take().unwrap();
+                        children.lock().unwrap().push((w, child));
                         file.seek(SeekFrom::Start(start)).map_err(|e| e.to_string())?;
                         loop {
                             let n = out.read(&mut buf).map_err(|e| e.to_string())?;
-                            if n == 0 || stop.load(Ordering::Relaxed) {
+                            if n == 0 || stop.load(Ordering::Relaxed) || request.load(Ordering::Relaxed) != 0 {
                                 break;
                             }
                             let n = n.min((len - written) as usize);
@@ -209,8 +267,17 @@ pub fn fetch(url: &str, dest: &Path, total: u64, md5: Option<&str>, progress: &d
                                 break; // a mirror that ignores the range would otherwise send the whole file
                             }
                         }
-                        let _ = child.kill();
-                        let st = child.wait().map_err(|e| e.to_string())?;
+                        let mine = {
+                            let mut cs = children.lock().unwrap();
+                            cs.iter().position(|(k, _)| *k == w).map(|p| cs.remove(p).1)
+                        };
+                        let st = match mine {
+                            Some(mut child) => {
+                                let _ = child.kill();
+                                child.wait().map(|s| s.to_string()).unwrap_or_default()
+                            }
+                            None => "stopped".into(),
+                        };
                         if written == len {
                             Ok(())
                         } else {
@@ -225,6 +292,9 @@ pub fn fetch(url: &str, dest: &Path, total: u64, md5: Option<&str>, progress: &d
                         Err(_) => {
                             got.fetch_sub(written, Ordering::Relaxed);
                             queue.lock().unwrap().push(i);
+                            if request.load(Ordering::Relaxed) != 0 {
+                                return Ok(());
+                            }
                             src = (src + 1) % sources.len();
                             if failures.fetch_add(1, Ordering::Relaxed) > 40 {
                                 stop.store(true, Ordering::Relaxed);
@@ -240,12 +310,20 @@ pub fn fetch(url: &str, dest: &Path, total: u64, md5: Option<&str>, progress: &d
         .collect();
 
     while workers.iter().any(|h| !h.is_finished()) {
+        if request.load(Ordering::Relaxed) != 0 {
+            for (_, c) in children.lock().unwrap().iter_mut() {
+                let _ = c.kill(); // the worker's read() returns and it exits
+            }
+        }
         progress(got.load(Ordering::Relaxed), total);
         std::thread::sleep(Duration::from_millis(500));
     }
     for h in workers {
-        h.join().map_err(|_| "download thread crashed".to_string())??;
+        let r = h.join().map_err(|_| "download thread crashed".to_string())?;
+        active.check()?;
+        r?;
     }
+    active.check()?;
     if !queue.lock().unwrap().is_empty() {
         return Err("download incomplete; click Resume to continue".into());
     }

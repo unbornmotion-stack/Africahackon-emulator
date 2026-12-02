@@ -721,6 +721,11 @@ pub fn download_image(img: &Image, progress: impl Fn(u64, u64), log: impl Fn(Str
     crate::fetch::fetch(img.url, &image_path(img), img.bytes, Some(img.md5), &progress, &log)
 }
 
+/// Pause (`discard` = false) or cancel and delete (`discard` = true) a download.
+pub fn stop_download(img: &Image, discard: bool) {
+    crate::fetch::stop(&image_path(img), discard)
+}
+
 /// Add an image file copied from elsewhere (USB stick, classroom share). The catalog
 /// entry is found by size and the copy is verified against its MD5.
 pub fn import_image(src: &Path, progress: impl Fn(u64, u64)) -> Result<&'static Image, String> {

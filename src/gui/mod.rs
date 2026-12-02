@@ -437,56 +437,56 @@ impl App {
 
     // ------------------------------------------------------------ frame layout
 
-    fn nav(&mut self, ui: &mut egui::Ui) {
-        ui.add_space(10.0);
-        ui.horizontal(|ui| {
+    /// Top bar: logo, page tabs, one tab per running device, host status, "+ New device".
+    fn top_bar(&mut self, ui: &mut egui::Ui) {
+        ui.horizontal_centered(|ui| {
             if let Some(l) = &self.logo {
-                ui.add(egui::Image::new((l.id(), egui::vec2(30.0, 30.0))));
+                ui.add(egui::Image::new((l.id(), egui::vec2(26.0, 26.0))));
             }
-            ui.vertical(|ui| {
-                ui.label(RichText::new("AfricaHackOn").strong().size(17.0).color(ACCENT));
-                ui.label(RichText::new("Android emulator").small().color(MUTED));
-            });
-        });
-        ui.add_space(14.0);
-        let n_dev = self.instances.len();
-        if nav_item(ui, matches!(self.page, Page::Devices), "📱", "Devices", Some(n_dev)).clicked() {
-            self.page = Page::Devices;
-        }
-        let n_img = crate::catalog::IMAGES.iter().filter(|i| qemu::image_ready(i)).count();
-        if nav_item(ui, self.page == Page::Images, "💿", "Android images", Some(n_img)).clicked() {
-            self.page = Page::Images;
-        }
-        if nav_item(ui, self.page == Page::Settings, "⚙", "Settings & help", None).clicked() {
-            self.page = Page::Settings;
-        }
+            ui.label(RichText::new("AfricaHackOn").strong().size(16.0).color(ACCENT));
+            ui.add_space(18.0);
 
-        let running: Vec<qemu::Config> = self.instances.iter().filter(|c| self.is_running(&c.name)).cloned().collect();
-        if !running.is_empty() {
-            ui.add_space(14.0);
-            ui.label(RichText::new("RUNNING").small().strong().color(MUTED));
-            ui.add_space(2.0);
-            for c in running {
-                let sel = self.page == Page::Device(c.name.clone());
-                let r = nav_item(ui, sel, "▶", &c.name, None);
-                if r.clicked() {
-                    self.page = Page::Device(c.name.clone());
+            let n_dev = self.instances.len();
+            if top_tab(ui, matches!(self.page, Page::Devices), "Devices", Some(n_dev)).clicked() {
+                self.page = Page::Devices;
+            }
+            let n_img = crate::catalog::IMAGES.iter().filter(|i| qemu::image_ready(i)).count();
+            if top_tab(ui, self.page == Page::Images, "Android images", Some(n_img)).clicked() {
+                self.page = Page::Images;
+            }
+            if top_tab(ui, self.page == Page::Settings, "Settings & help", None).clicked() {
+                self.page = Page::Settings;
+            }
+
+            // running devices, like browser tabs
+            let running: Vec<String> = self.instances.iter().filter(|c| self.is_running(&c.name)).map(|c| c.name.clone()).collect();
+            if !running.is_empty() {
+                ui.add_space(6.0);
+                ui.separator();
+                for n in running {
+                    let sel = self.page == Page::Device(n.clone());
+                    if device_tab(ui, sel, &n).on_hover_text("Open this device").clicked() {
+                        self.page = Page::Device(n);
+                    }
                 }
             }
-        }
 
-        ui.with_layout(egui::Layout::bottom_up(egui::Align::Min), |ui| {
-            ui.add_space(8.0);
-            let h = &self.host;
-            if h.total_mb > 0 {
-                let used = 1.0 - h.avail_mb as f32 / h.total_mb as f32;
-                ui.add(egui::ProgressBar::new(used).desired_width(170.0).desired_height(6.0).fill(if used > 0.85 { WARN } else { ACCENT }));
-                ui.label(RichText::new(format!("RAM {} free of {}", fmt_mb(h.avail_mb), fmt_mb(h.total_mb))).small().color(MUTED));
-            }
-            ui.horizontal(|ui| {
-                status_dot(ui, if h.accel_ok { OK } else { WARN });
+            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                if primary_button(ui, "+ New device").clicked() {
+                    self.open_wizard();
+                }
+                ui.add_space(10.0);
+                let h = &self.host;
+                if h.total_mb > 0 {
+                    let used = 1.0 - h.avail_mb as f32 / h.total_mb as f32;
+                    ui.add(egui::ProgressBar::new(used).desired_width(70.0).desired_height(6.0).fill(if used > 0.85 { WARN } else { ACCENT }))
+                        .on_hover_text(format!("{} of {} RAM in use", fmt_mb(h.total_mb - h.avail_mb), fmt_mb(h.total_mb)));
+                    ui.label(RichText::new(format!("RAM {} free", fmt_mb(h.avail_mb))).small().color(MUTED));
+                    ui.add_space(8.0);
+                }
                 ui.label(RichText::new(format!("{} · {} cores", h.accel, h.cores)).small().color(MUTED))
                     .on_hover_text("Hardware acceleration. KVM (Linux) or WHPX (Windows) makes Android run at near-native speed.");
+                status_dot(ui, if h.accel_ok { OK } else { WARN });
             });
         });
     }
@@ -591,6 +591,15 @@ impl App {
     }
 }
 
+/// Log line for a download that ended without finishing.
+fn download_error(title: &str, e: &str) -> String {
+    match e {
+        crate::fetch::STOPPED => format!("{title}: download paused. Resume it on the Android images page."),
+        crate::fetch::CANCELLED => format!("{title}: download cancelled"),
+        _ => format!("error: {e}"),
+    }
+}
+
 fn is_apk(p: &Path) -> bool {
     p.extension().map(|e| e.eq_ignore_ascii_case("apk")).unwrap_or(false)
 }
@@ -614,11 +623,11 @@ impl eframe::App for App {
             }
         }
 
-        egui::Panel::left("nav")
-            .exact_size(210.0)
+        egui::Panel::top("topbar")
+            .exact_size(48.0)
             .resizable(false)
-            .frame(egui::Frame::new().fill(NAV_BG).inner_margin(egui::Margin::symmetric(12, 6)))
-            .show(ui, |ui| self.nav(ui));
+            .frame(egui::Frame::new().fill(NAV_BG).inner_margin(egui::Margin::symmetric(14, 0)))
+            .show(ui, |ui| self.top_bar(ui));
         egui::Panel::bottom("status")
             .exact_size(28.0)
             .resizable(false)

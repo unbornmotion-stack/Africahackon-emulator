@@ -493,7 +493,10 @@ impl App {
                     let r = qemu::download_image(img, move |a, b| s2(Msg::Download(id.clone(), a, b)), move |m| s3(Msg::Log(m)));
                     send(Msg::DownloadEnd(img.id.into()));
                     if let Err(e) = r {
-                        return fail(e);
+                        send(Msg::Log(super::download_error(img.title, &e)));
+                        send(Msg::Log(format!("'{}' was not created", cfg.name)));
+                        send(Msg::Busy(name.clone(), false));
+                        return;
                     }
                 }
             }

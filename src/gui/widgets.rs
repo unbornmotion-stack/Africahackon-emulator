@@ -56,32 +56,42 @@ pub fn badge(ui: &mut egui::Ui, text: &str, c: Color32) {
 }
 
 /// Left-rail navigation entry.
-pub fn nav_item(ui: &mut egui::Ui, selected: bool, icon: &str, label: &str, count: Option<usize>) -> egui::Response {
-    let w = ui.available_width();
-    let (rect, resp) = ui.allocate_exact_size(egui::vec2(w, 32.0), egui::Sense::click());
-    let fill = if selected {
-        ACCENT.linear_multiply(0.25)
-    } else if resp.hovered() {
-        Color32::from_white_alpha(10)
-    } else {
-        Color32::TRANSPARENT
+/// Page tab in the top bar: text with an accent underline when selected.
+pub fn top_tab(ui: &mut egui::Ui, selected: bool, label: &str, count: Option<usize>) -> egui::Response {
+    let text = match count {
+        Some(n) => format!("{label}  {n}"),
+        None => label.to_string(),
     };
-    ui.painter().rect_filled(rect, 6.0, fill);
+    let font = egui::FontId::proportional(14.0);
+    let galley = ui.painter().layout_no_wrap(text, font, Color32::WHITE);
+    let (rect, resp) = ui.allocate_exact_size(egui::vec2(galley.size().x + 24.0, 48.0), egui::Sense::click());
+    if resp.hovered() && !selected {
+        ui.painter().rect_filled(rect.shrink2(egui::vec2(0.0, 8.0)), 6.0, Color32::from_white_alpha(8));
+    }
+    let col = if selected { Color32::WHITE } else { Color32::from_gray(170) };
+    ui.painter().galley_with_override_text_color(rect.center() - galley.size() / 2.0, galley, col);
     if selected {
-        ui.painter().rect_filled(egui::Rect::from_min_size(rect.min, egui::vec2(3.0, rect.height())), 2.0, ACCENT);
+        let bar = egui::Rect::from_min_max(egui::pos2(rect.left() + 8.0, rect.bottom() - 3.0), egui::pos2(rect.right() - 8.0, rect.bottom()));
+        ui.painter().rect_filled(bar, 1.5, ACCENT);
     }
-    let col = if selected { Color32::WHITE } else { Color32::from_gray(210) };
-    ui.painter().text(rect.left_center() + egui::vec2(12.0, 0.0), egui::Align2::LEFT_CENTER, icon, egui::FontId::proportional(15.0), col);
-    ui.painter().text(rect.left_center() + egui::vec2(36.0, 0.0), egui::Align2::LEFT_CENTER, label, egui::FontId::proportional(14.0), col);
-    if let Some(n) = count {
-        ui.painter().text(
-            rect.right_center() - egui::vec2(10.0, 0.0),
-            egui::Align2::RIGHT_CENTER,
-            n.to_string(),
-            egui::FontId::proportional(12.0),
-            MUTED,
-        );
-    }
+    resp.on_hover_cursor(egui::CursorIcon::PointingHand)
+}
+
+/// Running-device tab in the top bar: a rounded chip with a green dot.
+pub fn device_tab(ui: &mut egui::Ui, selected: bool, name: &str) -> egui::Response {
+    let galley = ui.painter().layout_no_wrap(name.to_string(), egui::FontId::proportional(13.0), Color32::WHITE);
+    let (rect, resp) = ui.allocate_exact_size(egui::vec2(galley.size().x + 34.0, 28.0), egui::Sense::click());
+    let fill = if selected {
+        ACCENT.linear_multiply(0.35)
+    } else if resp.hovered() {
+        Color32::from_white_alpha(14)
+    } else {
+        Color32::from_white_alpha(6)
+    };
+    ui.painter().rect_filled(rect, 14.0, fill);
+    ui.painter().circle_filled(rect.left_center() + egui::vec2(13.0, 0.0), 4.0, OK);
+    let col = if selected { Color32::WHITE } else { Color32::from_gray(200) };
+    ui.painter().galley_with_override_text_color(egui::pos2(rect.left() + 24.0, rect.center().y - galley.size().y / 2.0), galley, col);
     resp.on_hover_cursor(egui::CursorIcon::PointingHand)
 }
 

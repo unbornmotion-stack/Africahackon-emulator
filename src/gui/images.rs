@@ -89,6 +89,12 @@ impl App {
                 });
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                     if let Some((a, b)) = self.downloads.get(img.id) {
+                        if ui.button("✖ Cancel").on_hover_text("Stop and delete what was downloaded").clicked() {
+                            self.confirm = Some(("dlcancel".into(), img.id.into(), img.title.into()));
+                        }
+                        if ui.button("⏸ Pause").on_hover_text("Stop now and continue later from the same point").clicked() {
+                            qemu::stop_download(img, false);
+                        }
                         ui.add(egui::ProgressBar::new(*a as f32 / (*b).max(1) as f32).desired_width(330.0).text(self.dl_label(img.id)));
                     } else if ready {
                         if ui
@@ -104,6 +110,12 @@ impl App {
                         let label = if partial > 0 { "Resume download" } else { "Download" };
                         if primary_button(ui, label).clicked() {
                             self.download_image(img);
+                        }
+                        if partial > 0 {
+                            ui.label(RichText::new(format!("{} of {} downloaded", fmt_bytes(partial), fmt_bytes(img.bytes))).small().color(MUTED));
+                            if ui.button("Discard").on_hover_text("Delete the partly downloaded file").clicked() {
+                                self.confirm = Some(("dlcancel".into(), img.id.into(), img.title.into()));
+                            }
                         }
                     }
                 });
@@ -141,7 +153,7 @@ impl App {
             send(Msg::DownloadEnd(img.id.into()));
             send(Msg::Log(match r {
                 Ok(_) => format!("{} downloaded", img.title),
-                Err(e) => format!("error: {e}"),
+                Err(e) => super::download_error(img.title, &e),
             }));
         });
     }
