@@ -94,6 +94,8 @@ pub struct App {
     search: String,
 
     downloads: HashMap<String, (u64, u64)>,
+    /// per download: (last sample time, bytes at that time, smoothed bytes/s)
+    dl_rate: HashMap<String, (std::time::Instant, u64, f64)>,
     busy: HashSet<String>,
     /// devices being created in the background (download + create + boot)
     pending: HashMap<String, String>,
@@ -191,6 +193,7 @@ impl App {
             last_dir: if downloads.is_dir() { downloads } else { platform::home_dir() },
             search: String::new(),
             downloads: HashMap::new(),
+            dl_rate: HashMap::new(),
             busy: HashSet::new(),
             pending: HashMap::new(),
             vnc: None,
@@ -294,10 +297,19 @@ impl App {
                     self.pending.retain(|n, _| !self.instances.iter().any(|c| &c.name == n) || self.busy.contains(n));
                 }
                 Msg::Download(id, a, b) => {
+                    let now = std::time::Instant::now();
+                    let r = self.dl_rate.entry(id.clone()).or_insert((now, a, 0.0));
+                    let dt = now.duration_since(r.0).as_secs_f64();
+                    if dt >= 1.0 {
+                        let inst = a.saturating_sub(r.1) as f64 / dt;
+                        r.2 = if r.2 == 0.0 { inst } else { r.2 * 0.7 + inst * 0.3 };
+                        *r = (now, a, r.2);
+                    }
                     self.downloads.insert(id, (a, b));
                 }
                 Msg::DownloadEnd(id) => {
                     self.downloads.remove(&id);
+                    self.dl_rate.remove(&id);
                 }
                 Msg::Snapshots(n, l) => {
                     if let Some(w) = self.snap_win.as_mut().filter(|w| w.name == n) {
@@ -494,13 +506,12 @@ impl App {
                 self.show_log = !self.show_log;
             }
             for (id, (a, b)) in &self.downloads {
-                let title = crate::catalog::image(id).map(|i| i.title).unwrap_or(id);
-                ui.label(RichText::new(format!("Downloading {title}")).small());
-                ui.add(egui::ProgressBar::new(*a as f32 / (*b).max(1) as f32).desired_width(120.0).text(format!(
-                    "{} / {}",
-                    fmt_bytes(*a),
-                    fmt_bytes(*b)
-                )));
+                let what = match crate::catalog::image(id) {
+                    Some(i) => format!("Downloading {}", i.title),
+                    None => format!("Importing {}", id.trim_start_matches("import:")),
+                };
+                ui.label(RichText::new(what).small());
+                ui.add(egui::ProgressBar::new(*a as f32 / (*b).max(1) as f32).desired_width(260.0).text(self.dl_label(id)));
             }
             ui.label(RichText::new(last).small().color(col));
         });
@@ -554,6 +565,30 @@ fn provision(name: &str, send: &(impl Fn(Msg) + Send + Clone + 'static)) {
         Err(e) => send(Msg::Log(format!("error: {e}"))),
     }
     send(Msg::Busy(name.into(), false));
+}
+
+impl App {
+    /// "312 MB / 921 MB · 2.4 MB/s · 4 min left"
+    pub(super) fn dl_label(&self, id: &str) -> String {
+        let Some(&(a, b)) = self.downloads.get(id) else { return String::new() };
+        let mut t = format!("{} / {}", fmt_bytes(a), fmt_bytes(b));
+        match self.dl_rate.get(id).map(|r| r.2).filter(|r| *r > 1.0) {
+            Some(r) if a < b => {
+                let left = (b - a) as f64 / r;
+                let eta = if left < 90.0 {
+                    format!("{left:.0} s")
+                } else if left < 5400.0 {
+                    format!("{:.0} min", left / 60.0)
+                } else {
+                    format!("{:.1} h", left / 3600.0)
+                };
+                t += &format!(" · {}/s · {eta} left", fmt_bytes(r as u64));
+            }
+            _ if a >= b && b > 0 => t = "verifying...".into(),
+            _ => t += " · finding fastest mirrors...",
+        }
+        t
+    }
 }
 
 fn is_apk(p: &Path) -> bool {

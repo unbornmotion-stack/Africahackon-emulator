@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.2.0
+- Much faster Android downloads: the app times SourceForge mirrors (African mirrors
+  included), picks the fastest and downloads 8 MB pieces over 6 connections at once.
+  Progress shows speed and time left.
+- Downloads resume where they stopped (also after closing the app) and are checked
+  against the official MD5 before use; a corrupted download is detected and removed.
+- "Import image file..." (and `africahackon import-image FILE.iso`): copy an image from a
+  USB stick or a classmate's laptop instead of downloading it again. Verified by MD5.
+- Android 11 (BlissOS 14) is now tested and works like the other images: phone-sized
+  screen, adb with root, system CA, APK install/pull, and ARM + ARM64 apps built in.
+- `africahackon images` shows how much of a partial download is done.
+
 ## 1.1.0
 - New Genymotion-style interface: device list, 3-step "New device" wizard,
   device window with a side toolbar and tool drawer (Apps, Proxy & CA, Battery,

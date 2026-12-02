@@ -11,7 +11,8 @@ africahackon (one Rust binary, ~10 MB)
 
 | File | Role |
 |---|---|
-| `src/catalog.rs` | Downloadable Android images, device profiles, hardware tiers |
+| `src/catalog.rs` | Downloadable Android images (with official MD5s), device profiles, hardware tiers |
+| `src/fetch.rs` | Image downloads: fastest-mirror selection, parallel 8 MB pieces, resume (`<file>.parts`), MD5 check, offline import |
 | `src/qemu.rs` | Device store (`<data>/instances/<name>/config.json`), qcow2 disks, QEMU command line, QMP, snapshots, downloads |
 | `src/adb.rs` | adb wrapper: install/uninstall/pull APKs, Houdini ARM bridge, screen recording, system CA install |
 | `src/iso.rs` | Minimal ISO9660 reader (extracts kernel + initrd, no 7z needed) |

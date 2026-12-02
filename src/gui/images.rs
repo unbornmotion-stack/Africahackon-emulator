@@ -19,6 +19,20 @@ impl App {
                     platform::open(&dir.to_string_lossy());
                 }
             });
+            ui.horizontal(|ui| {
+                if ui
+                    .button("📂 Import image file...")
+                    .on_hover_text("Use an Android image copied from a USB stick or a classmate's laptop (no internet needed)")
+                    .clicked()
+                {
+                    self.browser = Some(super::browser::Browser::new(super::browser::Purpose::ImportImage, self.last_dir.clone()));
+                }
+                ui.label(
+                    RichText::new("Classroom tip: download each image once, then share the .iso from the folder above; others import it here.")
+                        .small()
+                        .color(MUTED),
+                );
+            });
             ui.add_space(8.0);
             egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
                 for img in IMAGES {
@@ -54,7 +68,9 @@ impl App {
                             Stability::Tested => badge(ui, "Tested", OK),
                             Stability::Experimental => badge(ui, "Experimental", WARN),
                         }
-                        if img.houdini.is_some() {
+                        if img.arm_builtin {
+                            badge(ui, "ARM + ARM64 apps", MUTED);
+                        } else if img.houdini.is_some() {
                             badge(ui, "ARM apps", MUTED);
                         }
                         if img.gpu_recommended {
@@ -73,11 +89,7 @@ impl App {
                 });
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                     if let Some((a, b)) = self.downloads.get(img.id) {
-                        ui.add(egui::ProgressBar::new(*a as f32 / (*b).max(1) as f32).desired_width(200.0).text(format!(
-                            "{} / {}",
-                            fmt_bytes(*a),
-                            fmt_bytes(*b)
-                        )));
+                        ui.add(egui::ProgressBar::new(*a as f32 / (*b).max(1) as f32).desired_width(330.0).text(self.dl_label(img.id)));
                     } else if ready {
                         if ui
                             .add_enabled(users == 0, egui::Button::new("Delete"))
@@ -99,6 +111,22 @@ impl App {
         });
     }
 
+    pub(super) fn import_image(&mut self, src: std::path::PathBuf) {
+        let send = self.sender();
+        let key = format!("import:{}", src.file_name().unwrap_or_default().to_string_lossy());
+        send(Msg::Log(format!("importing {}...", src.display())));
+        std::thread::spawn(move || {
+            let s2 = send.clone();
+            let k2 = key.clone();
+            let r = qemu::import_image(&src, move |a, b| s2(Msg::Download(k2.clone(), a, b)));
+            send(Msg::DownloadEnd(key));
+            send(Msg::Log(match r {
+                Ok(img) => format!("{} imported and verified", img.title),
+                Err(e) => format!("error: {e}"),
+            }));
+        });
+    }
+
     pub(super) fn download_image(&mut self, img: &'static catalog::Image) {
         if self.downloads.contains_key(img.id) {
             return;
@@ -108,7 +136,8 @@ impl App {
         std::thread::spawn(move || {
             let s2 = send.clone();
             let id = img.id.to_string();
-            let r = qemu::download_image(img, move |a, b| s2(Msg::Download(id.clone(), a, b)));
+            let s3 = send.clone();
+            let r = qemu::download_image(img, move |a, b| s2(Msg::Download(id.clone(), a, b)), move |m| s3(Msg::Log(m)));
             send(Msg::DownloadEnd(img.id.into()));
             send(Msg::Log(match r {
                 Ok(_) => format!("{} downloaded", img.title),

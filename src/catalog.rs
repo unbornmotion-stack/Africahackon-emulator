@@ -30,10 +30,14 @@ pub struct Image {
     pub file: &'static str,
     pub url: &'static str,
     pub bytes: u64,
+    /// Official MD5 (from the SourceForge file listing); checked after download/import.
+    pub md5: &'static str,
     pub stability: Stability,
     pub min_ram_mb: u32,
     /// Houdini (ARM -> x86) pack for this Android version, if any: (url, local file, bytes)
     pub houdini: Option<(&'static str, &'static str, u64)>,
+    /// The image ships its own ARM translator (BlissOS: armeabi-v7a + arm64-v8a).
+    pub arm_builtin: bool,
     pub gpu_recommended: bool,
     pub summary: &'static str,
 }
@@ -49,9 +53,11 @@ pub static IMAGES: &[Image] = &[
         file: "android-x86_64-9.0-r2.iso",
         url: concat!("https://downloads.sourceforge.net/project", "/android-x86/Release%209.0/android-x86_64-9.0-r2.iso"),
         bytes: 965_738_496,
+        md5: "e9ba997cede7bf3514d2ba3e624ff767",
         stability: Stability::Tested,
         min_ram_mb: 1536,
         houdini: Some(("http://dl.android-x86.org/houdini/9_y/houdini.sfs", "houdini9_y.sfs", 42_778_624)),
+        arm_builtin: false,
         gpu_recommended: false,
         summary: "Runs most training apps (InsecureBankv2, DIVA, InjuredAndroid, drozer). \
                   Rooted. User CAs are not trusted by apps, so install your proxy CA as a system CA.",
@@ -66,9 +72,11 @@ pub static IMAGES: &[Image] = &[
         file: "android-x86_64-8.1-r6.iso",
         url: concat!("https://downloads.sourceforge.net/project", "/android-x86/Release%208.1/android-x86_64-8.1-r6.iso"),
         bytes: 888_143_872,
+        md5: "01dc4055d0f848e2dc8bfb113d381e35",
         stability: Stability::Tested,
         min_ram_mb: 1536,
         houdini: Some(("http://dl.android-x86.org/houdini/8_y/houdini.sfs", "houdini8_y.sfs", 0)),
+        arm_builtin: false,
         gpu_recommended: false,
         summary: "Light and fast. Good for older lab apps and low-RAM laptops.",
     },
@@ -82,9 +90,11 @@ pub static IMAGES: &[Image] = &[
         file: "android-x86_64-7.1-r5.iso",
         url: concat!("https://downloads.sourceforge.net/project", "/android-x86/Release%207.1/android-x86_64-7.1-r5.iso"),
         bytes: 921_698_304,
+        md5: "df88cdebf2cda94c3ec1bfc6d201b11f",
         stability: Stability::Tested,
         min_ram_mb: 1024,
         houdini: Some(("http://dl.android-x86.org/houdini/7_y/houdini.sfs", "houdini7_y.sfs", 0)),
+        arm_builtin: false,
         gpu_recommended: false,
         summary: "The lightest image (runs in 1 GB). The first Android version with Network Security Config, \
                   which makes it a good starting point for learning certificate pinning and CA trust.",
@@ -102,13 +112,14 @@ pub static IMAGES: &[Image] = &[
             "/blissos-x86/Official/BlissOS14/FOSS/Generic/Bliss-v14.10.3-x86_64-OFFICIAL-foss-20241012.iso"
         ),
         bytes: 2_040_528_896,
-        stability: Stability::Experimental,
+        md5: "d77c2d1cde102c9edee314f101a746f0",
+        stability: Stability::Tested,
         min_ram_mb: 3072,
         houdini: None,
+        arm_builtin: true,
         gpu_recommended: true,
         summary: "Newer Android for modern apps (scoped storage, Android 11 permission model). \
-                  Needs 3 GB+ RAM; GPU graphics recommended on Linux. Experimental: uses BlissOS's official \
-                  QEMU boot settings but is not yet fully tested with AfricaHackOn.",
+                  ARM and ARM64 apps run out of the box. Needs 3 GB+ RAM; GPU graphics makes it smoother on Linux.",
     },
     Image {
         id: "bliss-16",
@@ -123,9 +134,11 @@ pub static IMAGES: &[Image] = &[
             "/blissos-x86/Official/BlissOS16/FOSS/Generic/Bliss-v16.9.7-x86_64-OFFICIAL-foss-20241011.iso"
         ),
         bytes: 2_342_518_784,
+        md5: "25bb76902df3aa2fca2aebf69699728d",
         stability: Stability::Experimental,
         min_ram_mb: 4096,
         houdini: None,
+        arm_builtin: true,
         gpu_recommended: true,
         summary: "The newest Android here, for apps that need Android 12+ (targetSdk 33). \
                   Needs 4 GB+ RAM and a stronger laptop; GPU graphics recommended on Linux. Experimental: \

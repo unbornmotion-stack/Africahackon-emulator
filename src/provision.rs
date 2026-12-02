@@ -9,13 +9,18 @@ use std::time::Duration;
 pub fn run(name: &str, log: &dyn Fn(String)) -> Result<bool, String> {
     let cfg = qemu::load_config(name)?;
     let has_ca = qemu::ca_path(name).exists();
-    if !cfg.arm_bridge && cfg.pending_apks.is_empty() && !has_ca {
+    let bliss = cfg.catalog_image().is_some_and(|i| i.family == crate::catalog::Family::Bliss);
+    if !cfg.arm_bridge && !bliss && cfg.pending_apks.is_empty() && !has_ca {
         return Ok(false);
     }
     let serial = cfg.adb_serial();
     log(format!("'{name}': waiting for Android to finish booting..."));
     adb::wait_for_boot(&serial, Duration::from_secs(900))?;
     log(format!("'{name}' is ready"));
+    if bliss {
+        // BlissOS ships three launchers and asks which one to use; pick the phone launcher.
+        let _ = adb::shell(&serial, "cmd package set-home-activity com.android.launcher3/com.bliss.launcher.BlissLauncher && input keyevent HOME");
+    }
     if has_ca {
         let r = std::fs::read(qemu::ca_path(name)).map_err(|e| e.to_string()).and_then(|der| adb::install_system_ca_bytes(&serial, &der));
         log(r.unwrap_or_else(|e| format!("error: proxy CA: {e}")));

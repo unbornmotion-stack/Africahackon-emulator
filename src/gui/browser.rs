@@ -11,6 +11,7 @@ pub enum Purpose {
     WizardApk,
     CaFile,
     BaseImage,
+    ImportImage,
 }
 
 pub struct Browser {
@@ -27,6 +28,7 @@ impl Browser {
             Purpose::InstallApk(_) | Purpose::WizardApk => &[".apk"],
             Purpose::CaFile => &[".pem", ".crt", ".cer", ".der"],
             Purpose::BaseImage => &[".img", ".qcow2", ".raw"],
+            Purpose::ImportImage => &[".iso"],
         };
         let mut b = Browser { dir: start, path_text: String::new(), purpose, exts, entries: vec![] };
         b.load();
@@ -65,6 +67,7 @@ impl App {
             Purpose::InstallApk(_) | Purpose::WizardApk => "Choose APK files",
             Purpose::CaFile => "Choose a CA certificate",
             Purpose::BaseImage => "Choose a disk image",
+            Purpose::ImportImage => "Choose an Android .iso to import",
         };
         egui::Window::new(title).open(&mut open).default_size([560.0, 480.0]).collapsible(false).show(ctx, |ui| {
             ui.horizontal(|ui| {
@@ -153,6 +156,7 @@ impl App {
                     w.base = p.to_string_lossy().into_owned();
                 }
             }
+            Purpose::ImportImage => self.import_image(p),
         }
     }
 }

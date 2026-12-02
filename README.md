@@ -41,11 +41,12 @@ The installer is not code-signed yet, so SmartScreen may warn: click *More info 
 
 ## What you get
 - **Devices like Genymotion**: pick an Android version, a phone or tablet model and a hardware tier in a 3-step wizard.
-- **Android versions**: 7.1, 8.1, 9.0 (Android-x86, tested) and 11, 13 (BlissOS, experimental). Each is downloaded once and shared by all devices.
+- **Android versions**: 7.1, 8.1, 9.0 (Android-x86) and 11 (BlissOS), all tested; 13 (BlissOS) experimental. Each is downloaded once and shared by all devices.
+- **Fast downloads**: the fastest mirrors are picked automatically and each image comes down over 6 connections, resumes if interrupted, and is checked against its official MD5. In a classroom, download once and share the `.iso`: others use *Import image file...* (no internet needed).
 - **17 device models**: Tecno Spark 10, Infinix Hot 30, Nokia G21, Samsung Galaxy A14/S10/S23, Redmi Note 12, Pixel 3a/5/7/8 Pro, Nexus 5X, tablets and more, or any custom size.
 - **Hardware tiers**: Light (1.5 GB), Standard (2 GB), Performance (4 GB), Maximum (8 GB). The app suggests the best fit for your laptop.
 - **APKs**: drag & drop onto the screen, or queue them for first boot. Launch, uninstall, or pull an installed APK back for static analysis.
-- **ARM apps** on Android 7.1-9 through Intel Houdini (downloaded on demand).
+- **ARM apps** on Android 7.1-9 through Intel Houdini (downloaded on demand); built in (ARM and ARM64) on Android 11/13.
 - **Traffic analysis**: one click sets the proxy to your Burp/mitmproxy and installs its CA as a *system* CA, re-applied at every boot.
 - **Rooted** devices, `adb` on localhost (Frida, objection and drozer work as usual), snapshots, clones, screenshots and screen recording.
 - **Small**: one ~10 MB app; each new device starts at about 1 MB on disk.
@@ -63,6 +64,7 @@ The installer is not code-signed yet, so SmartScreen may warn: click *More info 
 africahackon images                       # Android versions you can download
 africahackon profiles                     # device models
 africahackon get-android --image android-x86-8.1
+africahackon import-image android-x86_64-9.0-r2.iso   # from a USB stick, no download
 africahackon start --name lab1 --image android-x86-9.0 --profile pixel-5 --wait
 africahackon install app.apk --name lab1  # installs now, or queues if the device is off
 africahackon apps | pull <pkg> | arm | proxy 10.0.2.2:8080 | install-ca burp.der
@@ -82,8 +84,8 @@ See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) and [CONTRIBUTING.md](CONTRIBUT
 Pushing a tag `vX.Y.Z` builds both installers on GitHub Actions and publishes a release; the app's *Check for updates* finds it.
 
 ## Known limits
-- Android 11/13 (BlissOS) are experimental and need more RAM; GPU graphics (virgl) is Linux-only.
-- arm64-only APKs do not run (no arm64 translator is available for Android-x86). Most APKs also ship armeabi-v7a or x86.
+- Android 11/13 (BlissOS) need more RAM (3-4 GB for the device); GPU graphics (virgl) is Linux-only.
+- On Android 7.1-9, arm64-only APKs do not run (Houdini translates 32-bit ARM only); use Android 11 for those.
 - Inside VirtualBox/VMware, Windows usually cannot use WHPX, so Android runs much slower there. Real laptops are fine.
 - No Google Play: install apps from APK files.
 

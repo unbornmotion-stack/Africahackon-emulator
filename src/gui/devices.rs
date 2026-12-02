@@ -55,7 +55,7 @@ impl App {
                             match self.downloads.get(&img) {
                                 Some((a, b)) => {
                                     ui.label(RichText::new(format!("Downloading {title}")).color(MUTED));
-                                    ui.add(egui::ProgressBar::new(*a as f32 / (*b).max(1) as f32).desired_width(220.0).show_percentage());
+                                    ui.add(egui::ProgressBar::new(*a as f32 / (*b).max(1) as f32).desired_width(340.0).text(self.dl_label(&img)));
                                 }
                                 None => {
                                     ui.label(RichText::new("Creating...").color(MUTED));

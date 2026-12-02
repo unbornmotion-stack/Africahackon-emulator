@@ -3,6 +3,7 @@
 
 mod adb;
 mod catalog;
+mod fetch;
 mod gui;
 mod iso;
 mod platform;
@@ -20,6 +21,7 @@ USAGE:
     africahackon images                  list downloadable Android versions
     africahackon profiles                list device models (phones, tablets)
     africahackon get-android [--image ID]   download an Android version and create a device for it
+    africahackon import-image FILE.iso      add an Android image copied from a USB stick / another laptop
     africahackon start  [OPTIONS]        start (or create + start) a device
     africahackon stop   [--name NAME]
     africahackon status [--name NAME]
@@ -229,6 +231,9 @@ fn cli(args: &[String]) -> Result<String, String> {
         "arm" => {
             let serial = running_serial(&name)?;
             let mut cfg = qemu::load_config(&name)?;
+            if cfg.catalog_image().is_some_and(|i| i.arm_builtin) {
+                return Ok("ARM apps (armeabi-v7a and arm64-v8a) are built into this Android image".into());
+            }
             let r = qemu::download_houdini(&cfg).and_then(|p| adb::enable_arm(&serial, &p))?;
             cfg.arm_bridge = true;
             qemu::save_config(&cfg)?;
@@ -237,7 +242,14 @@ fn cli(args: &[String]) -> Result<String, String> {
         "images" => Ok(catalog::IMAGES
             .iter()
             .map(|i| {
-                let st = if qemu::image_ready(i) { "downloaded" } else { "" };
+                let part = qemu::image_bytes_on_disk(i);
+                let st = if qemu::image_ready(i) {
+                    "downloaded".to_string()
+                } else if part > 0 {
+                    format!("{}% (resume with get-android)", part * 100 / i.bytes.max(1))
+                } else {
+                    String::new()
+                };
                 let tag = match i.stability {
                     catalog::Stability::Tested => "tested",
                     catalog::Stability::Experimental => "experimental",
@@ -251,12 +263,26 @@ fn cli(args: &[String]) -> Result<String, String> {
             .map(|p| format!("{:<16} {:<28} {:>4}x{:<4} {} dpi", p.id, format!("{} {}", p.maker, p.name), p.width, p.height, p.dpi))
             .collect::<Vec<_>>()
             .join("\n")),
+        "import-image" => {
+            let f = pos.first().ok_or("usage: africahackon import-image FILE.iso")?;
+            let img = qemu::import_image(Path::new(f), |a, b| eprint!("\rcopying and verifying: {} / {} MB   ", a >> 20, b >> 20))?;
+            eprintln!();
+            Ok(format!("{} imported and verified. Create a device: africahackon start --name lab1 --image {} --wait", img.title, img.id))
+        }
         "get-android" => {
             let id = opts.iter().find(|(k, _)| k == "--image").map(|(_, v)| v.as_str()).unwrap_or(catalog::default_image().id);
             let img = catalog::image(id).ok_or(format!("unknown image '{id}' (see: africahackon images)"))?;
-            let iso = qemu::download_image(img, |have, total| {
-                eprint!("\rdownloading {}: {} / {} MB", img.title, have >> 20, total >> 20);
-            })?;
+            let t0 = std::time::Instant::now();
+            let start = qemu::image_bytes_on_disk(img);
+            let iso = qemu::download_image(
+                img,
+                |have, total| {
+                    let rate = have.saturating_sub(start) as f64 / t0.elapsed().as_secs_f64().max(0.1);
+                    let eta = if rate > 1.0 { format!(" ({:.0} min left)", (total - have.min(total)) as f64 / rate / 60.0) } else { String::new() };
+                    eprint!("\rdownloading {}: {} / {} MB  {:.1} MB/s{eta}    ", img.title, have >> 20, total >> 20, rate / 1048576.0);
+                },
+                |m| eprintln!("\n{m}"),
+            )?;
             eprintln!();
             let dev = if img.id == catalog::default_image().id { "android-x86".to_string() } else { img.id.to_string() };
             if qemu::instance_dir(&dev).exists() {

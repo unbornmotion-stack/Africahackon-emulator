@@ -194,7 +194,7 @@ impl App {
                         if ready {
                             ui.label(RichText::new("✔ Downloaded").color(OK));
                         } else if let Some((a, b)) = self.downloads.get(img.id) {
-                            ui.add(egui::ProgressBar::new(*a as f32 / (*b).max(1) as f32).desired_width(120.0).show_percentage());
+                            ui.add(egui::ProgressBar::new(*a as f32 / (*b).max(1) as f32).desired_width(300.0).text(self.dl_label(img.id)));
                         } else {
                             ui.label(RichText::new(format!("{} download", fmt_bytes(img.bytes))).color(MUTED));
                         }
@@ -205,7 +205,13 @@ impl App {
                         "{} · min {} RAM{}",
                         img.build,
                         fmt_mb(img.min_ram_mb as u64),
-                        if img.houdini.is_some() { " · ARM apps" } else { "" }
+                        if img.arm_builtin {
+                            " · ARM + ARM64 apps"
+                        } else if img.houdini.is_some() {
+                            " · ARM apps"
+                        } else {
+                            ""
+                        }
                     ))
                     .small()
                     .color(MUTED),
@@ -387,10 +393,14 @@ impl App {
 
             let has_arm = !w.own_disk && IMAGES[w.image].houdini.is_some();
             ui.label("ARM apps");
-            ui.add_enabled_ui(has_arm, |ui| {
-                ui.checkbox(&mut w.arm, "Run ARM-only apps (Intel Houdini, downloaded once)")
-                    .on_hover_text("Many real-world APKs only contain ARM code. Houdini translates armeabi-v7a to x86.");
-            });
+            if !w.own_disk && IMAGES[w.image].arm_builtin {
+                ui.label(RichText::new("✔ Built in (armeabi-v7a and arm64-v8a)").color(OK));
+            } else {
+                ui.add_enabled_ui(has_arm, |ui| {
+                    ui.checkbox(&mut w.arm, "Run ARM-only apps (Intel Houdini, downloaded once)")
+                        .on_hover_text("Many real-world APKs only contain ARM code. Houdini translates armeabi-v7a to x86.");
+                });
+            }
             ui.end_row();
 
             ui.label("ADB port");
@@ -479,7 +489,8 @@ impl App {
                     send(Msg::Log(format!("downloading {} ({})...", img.title, img.build)));
                     let s2 = send.clone();
                     let id = img.id.to_string();
-                    let r = qemu::download_image(img, move |a, b| s2(Msg::Download(id.clone(), a, b)));
+                    let s3 = send.clone();
+                    let r = qemu::download_image(img, move |a, b| s2(Msg::Download(id.clone(), a, b)), move |m| s3(Msg::Log(m)));
                     send(Msg::DownloadEnd(img.id.into()));
                     if let Err(e) = r {
                         return fail(e);

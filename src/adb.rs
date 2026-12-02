@@ -42,9 +42,11 @@ pub fn shell(serial: &str, c: &str) -> Result<String, String> {
     run(&["-s", serial, "shell", c])
 }
 
+/// Run as root: through `su` (Android-x86) or directly when adbd already runs as
+/// root (BlissOS, see qemu::BLISS_ADB_SCRIPT).
 pub fn root_shell(serial: &str, c: &str) -> Result<String, String> {
     let esc = c.replace('\'', "'\\''");
-    shell(serial, &format!("su 0 sh -c '{esc}'"))
+    shell(serial, &format!("if [ \"$(id -u)\" = 0 ]; then sh -c '{esc}'; else su 0 sh -c '{esc}'; fi"))
 }
 
 pub fn keyevent(serial: &str, code: &str) -> Result<String, String> {

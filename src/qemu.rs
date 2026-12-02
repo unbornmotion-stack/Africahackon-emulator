@@ -159,11 +159,11 @@ pub fn image_path(img: &Image) -> PathBuf {
 /// Downloaded completely (curl finished and wrote the .ok marker).
 pub fn image_ready(img: &Image) -> bool {
     let p = image_path(img);
-    p.exists() && p.with_extension("ok").exists()
+    p.exists() && crate::fetch::ok_path(&p).exists()
 }
-/// Bytes on disk (partial downloads included).
+/// Bytes downloaded so far (partial downloads included).
 pub fn image_bytes_on_disk(img: &Image) -> u64 {
-    std::fs::metadata(image_path(img)).map(|m| m.len()).unwrap_or(0)
+    crate::fetch::bytes_done(&image_path(img), img.bytes)
 }
 pub fn delete_image(img: &Image) -> Result<String, String> {
     let users: Vec<String> = list_instances().into_iter().filter(|c| c.catalog_image().map(|i| i.id) == Some(img.id)).map(|c| c.name).collect();
@@ -172,6 +172,7 @@ pub fn delete_image(img: &Image) -> Result<String, String> {
     }
     let p = image_path(img);
     let _ = std::fs::remove_file(p.with_extension("ok"));
+    let _ = std::fs::remove_file(p.with_extension("parts"));
     std::fs::remove_file(&p).map_err(|e| format!("{}: {e}", p.display()))?;
     Ok(format!("removed {} ({})", img.title, img.build))
 }
@@ -278,6 +279,70 @@ fn extract_boot_files(name: &str, iso: &Path) -> Result<(PathBuf, PathBuf), Stri
     Ok((kernel, initrd))
 }
 
+/// Minimal "newc" cpio archive (what the Linux initramfs loader reads).
+fn cpio_newc(files: &[(&str, &[u8])]) -> Vec<u8> {
+    let mut out = Vec::new();
+    let mut entry = |ino: usize, name: &str, mode: u32, data: &[u8]| {
+        let hdr = format!(
+            "070701{:08X}{:08X}{:08X}{:08X}{:08X}{:08X}{:08X}{:08X}{:08X}{:08X}{:08X}{:08X}{:08X}",
+            ino,
+            mode,
+            0,
+            0,
+            1,
+            0,
+            data.len(),
+            0,
+            0,
+            0,
+            0,
+            name.len() + 1,
+            0
+        );
+        out.extend_from_slice(hdr.as_bytes());
+        out.extend_from_slice(name.as_bytes());
+        out.push(0);
+        while out.len() % 4 != 0 {
+            out.push(0);
+        }
+        out.extend_from_slice(data);
+        while out.len() % 4 != 0 {
+            out.push(0);
+        }
+    };
+    for (i, (name, data)) in files.iter().enumerate() {
+        entry(i + 1, name, 0o100644, data);
+    }
+    entry(0, "TRAILER!!!", 0, &[]);
+    out
+}
+
+/// Runs inside the BlissOS initrd (sourced from /scripts, as root, with /system mounted)
+/// and enables adb over TCP like Android-x86 has by default: adbd as root, no
+/// authorisation prompt. /android is the read-only system image, so the edited
+/// prop.default lives in /tmp and is bind-mounted over the original - the same way
+/// BlissOS's own initrd overrides device.prop (the mount survives switch_root).
+const BLISS_ADB_SCRIPT: &str = r#"# AfricaHackOn: adb over TCP for the emulator host
+P=/android/system/etc/prop.default
+if [ -f $P ]; then
+  busybox sed -e 's/^ro.adb.secure=.*/ro.adb.secure=0/' -e 's/^ro.secure=.*/ro.secure=0/' -e 's/^ro.debuggable=.*/ro.debuggable=1/' $P > /tmp/africahackon.prop
+  printf 'persist.sys.usb.config=adb\npersist.adb.tcp.port=5555\nservice.adb.tcp.port=5555\npersist.sys.root_access=3\nservice.adb.root=1\n' >> /tmp/africahackon.prop
+  busybox mount --bind /tmp/africahackon.prop $P
+fi
+"#;
+
+/// The image's initrd plus a small extra cpio archive (the kernel unpacks both).
+fn initrd_with_adb(name: &str, initrd: &Path) -> Result<PathBuf, String> {
+    let mut data = std::fs::read(initrd).map_err(|e| e.to_string())?;
+    while data.len() % 4 != 0 {
+        data.push(0);
+    }
+    data.extend(cpio_newc(&[("scripts/99-africahackon", BLISS_ADB_SCRIPT.as_bytes())]));
+    let out = boot_dir(name).join("initrd-adb.img");
+    std::fs::write(&out, data).map_err(|e| e.to_string())?;
+    Ok(out)
+}
+
 /// Create an instance (config + disk) without starting it.
 pub fn create(cfg: &Config) -> Result<(), String> {
     check_name(&cfg.name)?;
@@ -325,14 +390,16 @@ pub fn build_args(cfg: &Config) -> Result<Vec<String>, String> {
     if let Some(iso) = &cfg.iso {
         push(&["-cdrom", iso]);
         match extract_boot_files(name, Path::new(iso)) {
-            Ok((k, i)) => {
+            Ok((k, mut i)) => {
                 // VIRT_WIFI=0: keep the NIC as plain ethernet (DHCP works at boot)
                 // DATA=vda:    the instance disk is the persistent /data partition
                 let mut cmdline = String::from("root=/dev/ram0 androidboot.selinux=permissive console=ttyS0 VIRT_WIFI=0 SRC= DATA=vda");
                 if cfg.catalog_image().map(|i| i.family) == Some(Family::Bliss) {
                     // BlissOS's own "VM Options" boot entries (efi/boot/android.cfg)
                     cmdline.push_str(" quiet SETUPWIZARD=0");
-                    cmdline.push_str(if cfg.gpu() { " HWC=drm_minigbm GRALLOC=minigbm_arcvm" } else { " nomodeset HWACCEL=0" });
+                    // software: no nomodeset, so bochs-drm drives the screen at the EDID size (xres/yres below)
+                    cmdline.push_str(if cfg.gpu() { " HWC=drm_minigbm GRALLOC=minigbm_arcvm" } else { " HWACCEL=0" });
+                    i = initrd_with_adb(name, &i)?;
                 }
                 if let Some((w, h, dpi)) = cfg.guest_mode() {
                     cmdline.push_str(&format!(" video={w}x{h} UVESA_MODE={w}x{h} DPI={dpi}"));
@@ -349,7 +416,9 @@ pub fn build_args(cfg: &Config) -> Result<Vec<String>, String> {
         let (w, h, _) = cfg.guest_mode().unwrap_or((720, 1280, 320));
         push(&["-vga", "none", "-device", &format!("virtio-vga-gl,xres={w},yres={h}")]);
     } else {
-        push(&["-vga", "none", "-device", "VGA,vgamem_mb=64"]);
+        // xres/yres: preferred mode in the EDID, which DRM-based images (BlissOS) follow
+        let (w, h, _) = cfg.guest_mode().unwrap_or((720, 1280, 320));
+        push(&["-vga", "none", "-device", &format!("VGA,vgamem_mb=64,xres={w},yres={h}")]);
     }
     push(&["-device", "qemu-xhci", "-device", "usb-tablet"]);
     push(&["-vnc", &format!("127.0.0.1:{}", cfg.vnc_display)]);
@@ -642,8 +711,22 @@ pub fn download(url: &str, dest: &Path, expected: u64, progress: impl Fn(u64, u6
     }
 }
 
-pub fn download_image(img: &Image, progress: impl Fn(u64, u64)) -> Result<PathBuf, String> {
-    download(img.url, &image_path(img), img.bytes, progress)
+/// Parallel multi-mirror download with resume and MD5 check (see fetch.rs).
+pub fn download_image(img: &Image, progress: impl Fn(u64, u64), log: impl Fn(String)) -> Result<PathBuf, String> {
+    crate::fetch::fetch(img.url, &image_path(img), img.bytes, Some(img.md5), &progress, &log)
+}
+
+/// Add an image file copied from elsewhere (USB stick, classroom share). The catalog
+/// entry is found by size and the copy is verified against its MD5.
+pub fn import_image(src: &Path, progress: impl Fn(u64, u64)) -> Result<&'static Image, String> {
+    let len = std::fs::metadata(src).map_err(|e| format!("{}: {e}", src.display()))?.len();
+    let name = src.file_name().unwrap_or_default().to_string_lossy();
+    let img = crate::catalog::IMAGES
+        .iter()
+        .find(|i| i.bytes == len || i.file == name)
+        .ok_or(format!("{name} is not one of the Android images AfricaHackOn knows (wrong file or incomplete copy)"))?;
+    crate::fetch::import(src, &image_path(img), Some(img.md5), &progress)?;
+    Ok(img)
 }
 
 /// Fetch the Houdini ARM translator matching this device's Android version.

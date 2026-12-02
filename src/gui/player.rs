@@ -366,7 +366,12 @@ impl App {
         let has_houdini = c.catalog_image().is_some_and(|i| i.houdini.is_some());
         ui.horizontal(|ui| {
             ui.label(RichText::new("ARM apps").strong());
+            let builtin = c.catalog_image().is_some_and(|i| i.arm_builtin);
             match (running, self.arm.get(&c.name).copied(), has_houdini) {
+                _ if builtin => {
+                    badge(ui, "built in", OK);
+                    ui.label(RichText::new("armeabi-v7a and arm64-v8a").small().color(MUTED));
+                }
                 (_, _, false) => {
                     ui.label(RichText::new("not available for this Android version").small().color(MUTED));
                 }
