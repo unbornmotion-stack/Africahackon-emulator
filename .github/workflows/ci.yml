@@ -7,6 +7,7 @@ on:
 
 jobs:
   linux:
+    timeout-minutes: 45
     runs-on: ubuntu-22.04
     steps:
       - uses: actions/checkout@v4
@@ -18,6 +19,7 @@ jobs:
         run: cargo test --release --locked
 
   windows:
+    timeout-minutes: 45
     runs-on: ubuntu-22.04
     steps:
       - uses: actions/checkout@v4
@@ -25,6 +27,19 @@ jobs:
         with:
           targets: x86_64-pc-windows-gnu
       - uses: Swatinem/rust-cache@v2
-      - run: sudo apt-get update && sudo apt-get install -y mingw-w64
+      - name: Tools
+        # Each attempt is capped at 5 min and retried up to 3 times: a stuck apt
+        # mirror on the runner once hung this step for 30+ minutes.
+        timeout-minutes: 20
+        run: |
+          APT="-o Acquire::Retries=3 -o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30 -o DPkg::Lock::Timeout=60"
+          for i in 1 2 3; do
+            if sudo timeout 300 apt-get $APT update && sudo timeout 300 apt-get $APT install -y mingw-w64; then
+              exit 0
+            fi
+            echo "::warning::apt attempt $i failed or timed out, retrying in 20s"
+            sleep 20
+          done
+          exit 1
       - name: Cross-build africahackon.exe
         run: cargo build --release --locked --target x86_64-pc-windows-gnu
