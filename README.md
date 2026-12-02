@@ -16,21 +16,72 @@ built for laptops where Genymotion or Android Studio are too heavy.<br>
 
 ## Install
 
-### Kali Linux / Debian / Ubuntu
-One line (downloads the latest release and installs it with apt):
+### Kali Linux / Debian / Ubuntu: one-line install (recommended)
+Open a terminal and paste:
 ```sh
 curl -fsSL https://raw.githubusercontent.com/unbornmotion-stack/africahackon-emulator/main/install.sh | sh
 ```
-Or download `africahackon_amd64.deb` from [Releases](https://github.com/unbornmotion-stack/africahackon-emulator/releases/latest) and run:
-```sh
-sudo apt install ./africahackon_amd64.deb
-```
-apt installs QEMU, adb and curl as needed. Log out and back in once after the first install so KVM acceleration is enabled.
+It downloads the latest `.deb` from Releases and installs it with apt, together with QEMU, adb and curl.
+Type your password when asked.
 
-### Windows 10 / 11
-Download **`AfricaHackOn-Setup.exe`** from [Releases](https://github.com/unbornmotion-stack/africahackon-emulator/releases/latest) and run it.
-QEMU and adb are included. Keep **Windows Hypervisor Platform** ticked, and restart if asked.
-The installer is not code-signed yet, so SmartScreen may warn: click *More info → Run anyway*.
+### Kali Linux / Debian / Ubuntu: .deb file
+1. Download **`africahackon_amd64.deb`** from [Releases](https://github.com/unbornmotion-stack/africahackon-emulator/releases/latest).
+2. In a terminal, go to the folder you saved it in (usually Downloads) and install it:
+   ```sh
+   cd ~/Downloads
+   sudo apt update
+   sudo apt install ./africahackon_amd64.deb
+   ```
+   Keep the `./` in front of the file name, otherwise apt looks for it online.
+
+**After either Linux install, log out and back in once** (or reboot). The installer adds you to the
+`kvm` group, and that only takes effect in a new session. Without it Android runs much slower.
+
+### Windows 10 / 11: .exe installer
+1. Download **`AfricaHackOn-Setup.exe`** from [Releases](https://github.com/unbornmotion-stack/africahackon-emulator/releases/latest).
+2. Double-click it. The installer is not code-signed yet, so if SmartScreen warns, click *More info → Run anyway*.
+3. Keep **Windows Hypervisor Platform** ticked (it makes Android fast), click *Install*, and restart if asked.
+   QEMU and adb are included; nothing else to install.
+
+## Run the emulator
+
+### Start it
+| | How |
+|---|---|
+| Kali / Linux | Applications menu → **AfricaHackOn**, or type `africahackon` in a terminal |
+| Windows | Start menu → **AfricaHackOn**, or the desktop icon |
+
+Check the top bar: it should say **KVM** (Linux) or **WHPX** (Windows) with a green dot.
+An orange dot with **TCG (no KVM)** means Android will be slow; open **Settings & help** for the fix
+(also see [Running inside a virtual machine](#running-inside-a-virtual-machine)).
+
+### Create and open your first phone
+1. Click **+ New device** (top right).
+2. **Android version**: pick the one marked *Recommended* (Android 11 on laptops with 8 GB+ RAM and KVM,
+   otherwise Android 7.1). It is downloaded once (0.9-2.2 GB, with progress, speed and time left;
+   *Pause* or *Cancel* at any time, downloads resume where they stopped).
+3. **Device**: pick a phone model (e.g. *AfricaHackOn Learner Phone*). **Hardware & options**: keep the suggested tier.
+4. Click **Create device** (or **Download … & create** the first time). The phone starts and its screen appears in the app; the first boot takes about a minute
+   with KVM (2-3 minutes without). The *Log* bar at the bottom shows progress.
+5. Next time, start it from the **Devices** tab with **▶ Start**; each running phone also gets a tab in the top bar.
+
+No internet in class? Get the `.iso` from a classmate or USB stick and use
+**Android images → Import image file...** instead of downloading.
+
+### Update or uninstall
+- **Update**: *Settings & help → Check for updates*, or run the one-line install again / install the newer `.deb` or `.exe`.
+  Your phones and downloaded images are kept.
+- **Uninstall**: Linux `sudo apt remove africahackon`; Windows *Settings → Apps → AfricaHackOn → Uninstall*.
+  Phones and images stay in `~/.local/share/rustdroid` (Linux) or `%LOCALAPPDATA%\AfricaHackOn` (Windows); delete that folder to free the space.
+
+### Problems?
+| You see | Do this |
+|---|---|
+| `apt` errors like *404 Not Found* for other packages | Your Kali package lists are old: run `sudo apt update`, then install again |
+| Top bar says **TCG (no KVM)** | Log out and back in after installing; enable VT-x/AMD-V in the BIOS; in a VM, enable nested virtualization (below) |
+| *Android is still starting (adb is offline)* | Wait for the home screen, then try again (normal on the first boot without KVM) |
+| Download is slow | It depends on your internet; download once and share the `.iso` with *Import image file...* |
+| Windows: Android very slow | Turn on *Windows Hypervisor Platform* in *Windows Features* and restart |
 
 ### Requirements
 | | Minimum | Comfortable |
