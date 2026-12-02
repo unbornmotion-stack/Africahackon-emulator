@@ -37,7 +37,7 @@ USAGE:
 
 START OPTIONS:
     --name NAME          device name                   [default: android-x86 if it exists, else default]
-    --image ID           Android version (see: images) [default: android-x86-9.0]
+    --image ID           Android version (see: images) [default: android-x86-7.1]
     --profile ID         device model (see: profiles)  [default: learner]
     --gpu                GPU graphics via virgl (Linux)
     --iso ISO            boot an Android-x86 ISO (persistent /data disk)
@@ -241,6 +241,7 @@ fn cli(args: &[String]) -> Result<String, String> {
         }
         "images" => Ok(catalog::IMAGES
             .iter()
+            .filter(|i| i.listed || qemu::image_bytes_on_disk(i) > 0)
             .map(|i| {
                 let part = qemu::image_bytes_on_disk(i);
                 let st = if qemu::image_ready(i) {

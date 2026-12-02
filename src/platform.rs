@@ -94,7 +94,7 @@ fn default_accel() -> Vec<&'static str> {
 pub fn accel_label() -> (&'static str, bool) {
     if cfg!(windows) {
         ("WHPX / TCG", true)
-    } else if kvm_available() {
+    } else if !software_emulation() {
         ("KVM", true)
     } else {
         ("TCG (no KVM - slow)", false)
@@ -126,6 +126,70 @@ pub fn render_node() -> Option<String> {
     }
     #[cfg(windows)]
     None
+}
+
+/// The hypervisor this computer runs inside, if it is a virtual machine (Linux only).
+pub fn virtual_machine() -> Option<&'static str> {
+    if cfg!(windows) {
+        return None;
+    }
+    let rd = |f: &str| std::fs::read_to_string(format!("/sys/class/dmi/id/{f}")).unwrap_or_default().to_lowercase();
+    let id = format!("{} {} {}", rd("sys_vendor"), rd("product_name"), rd("board_vendor"));
+    let known = [
+        ("virtualbox", "VirtualBox"),
+        ("innotek", "VirtualBox"),
+        ("vmware", "VMware"),
+        ("microsoft", "Hyper-V"),
+        ("parallels", "Parallels"),
+        ("qemu", "QEMU/KVM"),
+        ("kvm", "QEMU/KVM"),
+        ("proxmox", "Proxmox"),
+        ("xen", "Xen"),
+    ];
+    if let Some((_, n)) = known.iter().find(|(k, _)| id.contains(k)) {
+        // A physical Microsoft Surface is not a VM.
+        if *n != "Hyper-V" || id.contains("virtual machine") {
+            return Some(n);
+        }
+    }
+    let cpu = std::fs::read_to_string("/proc/cpuinfo").unwrap_or_default();
+    cpu.lines().find(|l| l.starts_with("flags")).filter(|l| l.split_whitespace().any(|f| f == "hypervisor")).map(|_| "a virtual machine")
+}
+
+/// How to turn on nested virtualization for `vm`, so KVM works inside it.
+pub fn nested_virt_steps(vm: &str) -> Vec<String> {
+    let host = match vm {
+        "VirtualBox" => vec![
+            "On the HOST: shut the VM down (not save state), then VM Settings → System → Processor → tick \"Enable Nested VT-x/AMD-V\".".into(),
+            "If the box is greyed out, run on the host: VBoxManage modifyvm \"<VM name>\" --nested-hw-virt on".into(),
+            "On a Windows host, VirtualBox cannot nest while Hyper-V / Memory integrity is on: turn them off (bcdedit /set hypervisorlaunchtype off) and restart.".into(),
+        ],
+        "VMware" => vec![
+            "On the HOST: shut the VM down, then VM Settings → Processors → tick \"Virtualize Intel VT-x/EPT or AMD-V/RVI\".".into(),
+            "On a Windows host, also turn off Memory integrity (Core isolation) if VMware says the option is not supported.".into(),
+        ],
+        "Hyper-V" => vec![
+            "On the HOST, with the VM off, in an admin PowerShell: Set-VMProcessor -VMName \"<VM name>\" -ExposeVirtualizationExtensions $true".into(),
+        ],
+        "Parallels" => vec!["On the HOST: VM Configuration → Hardware → CPU & Memory → Advanced → Enable nested virtualization.".into()],
+        "QEMU/KVM" | "Proxmox" => vec![
+            "On the HOST: set the VM's CPU type to host (virt-manager: CPU → host-passthrough; Proxmox: Hardware → Processors → Type: host).".into(),
+            "Nested KVM must be on in the host kernel (cat /sys/module/kvm_intel/parameters/nested should show Y or 1).".into(),
+        ],
+        _ => vec!["On the HOST: enable nested virtualization (\"VT-x/AMD-V for the guest\") in your hypervisor's CPU settings for this VM.".into()],
+    };
+    let mut v = host;
+    v.push("Then, inside this VM, run:  sudo usermod -aG kvm $USER  and log out and back in. Settings will show Acceleration: KVM.".into());
+    v
+}
+
+/// True when Android runs in pure software emulation (TCG) on Linux: no usable
+/// /dev/kvm, or forced with RUSTDROID_ACCEL=tcg.
+pub fn software_emulation() -> bool {
+    if cfg!(windows) {
+        return false;
+    }
+    std::env::var("RUSTDROID_ACCEL").map(|a| a.starts_with("tcg")).unwrap_or(false) || !kvm_available()
 }
 
 pub fn kvm_available() -> bool {

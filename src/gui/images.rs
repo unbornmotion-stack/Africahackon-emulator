@@ -35,7 +35,7 @@ impl App {
             });
             ui.add_space(8.0);
             egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
-                for img in IMAGES {
+                for img in IMAGES.iter().filter(|i| i.listed || qemu::image_bytes_on_disk(i) > 0) {
                     self.image_card(ui, img);
                     ui.add_space(6.0);
                 }
@@ -67,6 +67,9 @@ impl App {
                         match img.stability {
                             Stability::Tested => badge(ui, "Tested", OK),
                             Stability::Experimental => badge(ui, "Experimental", WARN),
+                        }
+                        if !img.listed {
+                            badge(ui, "Retired", MUTED);
                         }
                         if img.arm_builtin {
                             badge(ui, "ARM + ARM64 apps", MUTED);

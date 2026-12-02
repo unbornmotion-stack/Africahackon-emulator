@@ -22,6 +22,8 @@ fn run(args: &[&str]) -> Result<String, String> {
     let text = format!("{}{}", String::from_utf8_lossy(&out.stdout), String::from_utf8_lossy(&out.stderr));
     if out.status.success() {
         Ok(text.trim().to_string())
+    } else if text.trim().is_empty() {
+        Err(format!("adb {} failed ({})", args.iter().find(|a| !a.starts_with('-') && !a.contains(':')).unwrap_or(&""), out.status))
     } else {
         Err(text.trim().to_string())
     }
@@ -37,9 +39,33 @@ pub fn connect(serial: &str) -> Result<String, String> {
     }
 }
 
+/// adb over TCP can get stuck "offline" when it connected before adbd was up
+/// (common on slow, unaccelerated boots). Drop the stale connection so the next
+/// connect starts fresh.
+fn reset_if_offline(serial: &str, e: &str) -> bool {
+    let off = e.contains("offline") || e.contains("unauthorized");
+    if off {
+        let _ = run(&["disconnect", serial]);
+        let _ = connect(serial);
+        std::thread::sleep(Duration::from_secs(3));
+    }
+    off
+}
+
 pub fn shell(serial: &str, c: &str) -> Result<String, String> {
     let _ = connect(serial);
-    run(&["-s", serial, "shell", c])
+    match run(&["-s", serial, "shell", c]) {
+        Err(e) if reset_if_offline(serial, &e) => run(&["-s", serial, "shell", c]).map_err(|e| {
+            if e.contains("offline") {
+                "Android is still starting (adb is offline). Without hardware acceleration the first boot can take \
+                 5-10 minutes; try again when the home screen appears."
+                    .to_string()
+            } else {
+                e
+            }
+        }),
+        r => r,
+    }
 }
 
 /// Run as root: through `su` (Android-x86) or directly when adbd already runs as
@@ -58,16 +84,33 @@ pub fn push(serial: &str, local: &str, remote: &str) -> Result<String, String> {
     run(&["-s", serial, "push", local, remote])
 }
 
-pub fn boot_completed(serial: &str) -> bool {
-    let _ = connect(serial);
-    run(&["-s", serial, "shell", "getprop sys.boot_completed"]).map(|s| s.trim() == "1").unwrap_or(false)
-}
-
 pub fn wait_for_boot(serial: &str, timeout: Duration) -> Result<(), String> {
     let t = Instant::now();
+    // When adb stays "offline" for 30 s, drop the connection and start over. Not
+    // sooner: on a slow (unaccelerated) guest the handshake itself takes seconds.
+    let mut offline_since: Option<Instant> = None;
     while t.elapsed() < timeout {
-        if boot_completed(serial) {
-            return Ok(());
+        let _ = connect(serial);
+        match run(&["-s", serial, "shell", "getprop sys.boot_completed"]) {
+            Ok(s) if s.trim() == "1" => {
+                // sys.boot_completed comes before the package manager answers on a
+                // slow guest; installs and settings would fail in that gap.
+                while t.elapsed() < timeout {
+                    if run(&["-s", serial, "shell", "pm path android"]).is_ok_and(|o| o.contains("package:")) {
+                        return Ok(());
+                    }
+                    std::thread::sleep(Duration::from_secs(3));
+                }
+                break;
+            }
+            Err(e) if e.contains("offline") => {
+                let since = *offline_since.get_or_insert_with(Instant::now);
+                if since.elapsed() > Duration::from_secs(30) {
+                    let _ = run(&["disconnect", serial]);
+                    offline_since = None;
+                }
+            }
+            _ => offline_since = None,
         }
         std::thread::sleep(Duration::from_secs(3));
     }
@@ -145,7 +188,8 @@ pub fn enable_arm(serial: &str, sfs: &Path) -> Result<String, String> {
     push(serial, &sfs.to_string_lossy(), &format!("/data/local/tmp/{file}"))?;
     root_shell(serial, &format!("mkdir -p /data/arm && mv /data/local/tmp/{file} /data/arm/{file} && setprop persist.sys.nativebridge 1"))?;
     let t = Instant::now();
-    while t.elapsed() < Duration::from_secs(40) {
+    let wait = if platform::software_emulation() { 180 } else { 40 };
+    while t.elapsed() < Duration::from_secs(wait) {
         if arm_enabled(serial) {
             return Ok("ARM apps enabled (armeabi-v7a via Houdini)".into());
         }

@@ -223,7 +223,12 @@ impl App {
         };
         let (acc, good) = platform::accel_label();
         if !good {
-            app.log(format!("warning: acceleration = {acc}. See Settings for how to fix it."));
+            match platform::virtual_machine() {
+                Some(vm) => app.log(format!(
+                    "warning: running inside {vm} without nested virtualization, so Android will be slow (first boot 5-10 min). Settings & help shows how to turn it on."
+                )),
+                None => app.log(format!("warning: acceleration = {acc}. See Settings for how to fix it.")),
+            }
         }
         app.log(format!("AfricaHackOn {} ready", env!("CARGO_PKG_VERSION")));
         app

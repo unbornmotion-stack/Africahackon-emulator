@@ -1,5 +1,22 @@
 # Changelog
 
+## 1.3.0
+- Runs better inside virtual machines (VirtualBox, VMware, Hyper-V, QEMU/Proxmox):
+  the app detects the hypervisor and, when nested virtualization is off, shows the exact
+  steps to turn it on (then Android runs at full speed with KVM).
+- Software emulation (no KVM) boots much faster: the boot animation and the first-boot
+  compilation of every app are skipped, so the phone is usable in minutes instead of
+  20+ and adb no longer sits "offline".
+  Measured on Android 7.1: ready in about 2.5 minutes instead of 18, APK installs in 20 s
+  instead of 3 minutes. Google Play services, Play Store, Google, YouTube and Gmail are
+  paused in this mode (they hog the CPU) and switched back on once the computer has KVM.
+- adb recovers by itself from a stuck "offline" connection, and explains when Android is
+  still starting instead of showing "device offline".
+- Android versions: 7.1, 11 and 13. Android 8.1 and 9.0 are retired: existing devices keep
+  working and their images can still be deleted, but new devices use the others.
+  The wizard recommends Android 11 on computers with KVM and 8 GB+ RAM, otherwise 7.1,
+  and marks Android 11/13 as too slow when there is no KVM.
+
 ## 1.2.0
 - New layout: navigation moved from the left sidebar to a top bar with tabs
   (Devices, Android images, Settings & help); each running device gets its own tab,

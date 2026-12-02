@@ -336,13 +336,39 @@ for P in /android/system/etc/prop.default /android/system/build.prop; do
 done
 "#;
 
+/// Software emulation (no KVM, e.g. inside a VM without nested virtualization):
+/// skip the boot animation and the first-boot compilation of every app, which
+/// otherwise keep the CPU busy for 10+ minutes and leave adb "offline". Apps then
+/// start from the interpreter/JIT instead. Runs inside the initrd like the script
+/// above; the edited build.prop lives in /tmp and is bind-mounted over the original.
+fn software_speedup_script(api: u32) -> String {
+    // Compiler filter names changed in Android 8.0 (API 26).
+    // Every app, install and runtime-loaded dex (e.g. Google Play services modules)
+    // is only extracted/verified, never fully compiled; the JIT handles hot code.
+    let filter = if api >= 26 { "extract" } else { "verify-none" };
+    format!(
+        r#"# AfricaHackOn: faster boots under software emulation
+P=/android/system/build.prop
+if [ -f $P ]; then
+  busybox sed -e '/^pm.dexopt\./d' -e '/^dalvik.vm.dex2oat-filter=/d' -e '/^debug.sf.nobootanimation=/d' $P > /tmp/africahackon-sw.prop
+  echo debug.sf.nobootanimation=1 >> /tmp/africahackon-sw.prop
+  for k in first-boot boot install bg-dexopt core-app shared-apk nsys-library forced-dexopt ab-ota; do
+    echo pm.dexopt.$k={filter} >> /tmp/africahackon-sw.prop
+  done
+  echo dalvik.vm.dex2oat-filter={filter} >> /tmp/africahackon-sw.prop
+  busybox mount --bind /tmp/africahackon-sw.prop $P
+fi
+"#
+    )
+}
+
 /// The image's initrd plus a small extra cpio archive (the kernel unpacks both).
-fn initrd_with_adb(name: &str, initrd: &Path) -> Result<PathBuf, String> {
+fn initrd_with_scripts(name: &str, initrd: &Path, scripts: &[(&str, &[u8])]) -> Result<PathBuf, String> {
     let mut data = std::fs::read(initrd).map_err(|e| e.to_string())?;
     while data.len() % 4 != 0 {
         data.push(0);
     }
-    data.extend(cpio_newc(&[("scripts/99-africahackon", BLISS_ADB_SCRIPT.as_bytes())]));
+    data.extend(cpio_newc(scripts));
     let out = boot_dir(name).join("initrd-adb.img");
     std::fs::write(&out, data).map_err(|e| e.to_string())?;
     Ok(out)
@@ -404,7 +430,18 @@ pub fn build_args(cfg: &Config) -> Result<Vec<String>, String> {
                     cmdline.push_str(" quiet SETUPWIZARD=0");
                     // software: no nomodeset, so bochs-drm drives the screen at the EDID size (xres/yres below)
                     cmdline.push_str(if cfg.gpu() { " HWC=drm_minigbm GRALLOC=minigbm_arcvm" } else { " HWACCEL=0" });
-                    i = initrd_with_adb(name, &i)?;
+                }
+                let mut scripts: Vec<(&str, Vec<u8>)> = Vec::new();
+                if cfg.catalog_image().map(|i| i.family) == Some(Family::Bliss) {
+                    scripts.push(("scripts/99-africahackon", BLISS_ADB_SCRIPT.as_bytes().to_vec()));
+                }
+                if platform::software_emulation() {
+                    let api = cfg.catalog_image().map(|i| i.api).unwrap_or(25);
+                    scripts.push(("scripts/98-africahackon-sw", software_speedup_script(api).into_bytes()));
+                }
+                if !scripts.is_empty() {
+                    let refs: Vec<(&str, &[u8])> = scripts.iter().map(|(n, d)| (*n, d.as_slice())).collect();
+                    i = initrd_with_scripts(name, &i, &refs)?;
                 }
                 if let Some((w, h, dpi)) = cfg.guest_mode() {
                     cmdline.push_str(&format!(" video={w}x{h} UVESA_MODE={w}x{h} DPI={dpi}"));

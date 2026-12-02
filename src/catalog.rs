@@ -40,47 +40,13 @@ pub struct Image {
     /// The image ships its own ARM translator (BlissOS: armeabi-v7a + arm64-v8a).
     pub arm_builtin: bool,
     pub gpu_recommended: bool,
+    /// Shown in the wizard and image list. Retired images stay here so existing
+    /// devices keep booting and their files can still be deleted.
+    pub listed: bool,
     pub summary: &'static str,
 }
 
 pub static IMAGES: &[Image] = &[
-    Image {
-        id: "android-x86-9.0",
-        title: "Android 9.0 (Pie)",
-        version: "9.0",
-        api: 28,
-        build: "Android-x86 9.0-r2",
-        family: Family::AndroidX86,
-        file: "android-x86_64-9.0-r2.iso",
-        url: concat!("https://downloads.sourceforge.net/project", "/android-x86/Release%209.0/android-x86_64-9.0-r2.iso"),
-        bytes: 965_738_496,
-        md5: "e9ba997cede7bf3514d2ba3e624ff767",
-        stability: Stability::Tested,
-        min_ram_mb: 1536,
-        houdini: Some(("http://dl.android-x86.org/houdini/9_y/houdini.sfs", "houdini9_y.sfs", 42_778_624)),
-        arm_builtin: false,
-        gpu_recommended: false,
-        summary: "Runs most training apps (InsecureBankv2, DIVA, InjuredAndroid, drozer). \
-                  Rooted. User CAs are not trusted by apps, so install your proxy CA as a system CA.",
-    },
-    Image {
-        id: "android-x86-8.1",
-        title: "Android 8.1 (Oreo)",
-        version: "8.1",
-        api: 27,
-        build: "Android-x86 8.1-r6",
-        family: Family::AndroidX86,
-        file: "android-x86_64-8.1-r6.iso",
-        url: concat!("https://downloads.sourceforge.net/project", "/android-x86/Release%208.1/android-x86_64-8.1-r6.iso"),
-        bytes: 888_143_872,
-        md5: "01dc4055d0f848e2dc8bfb113d381e35",
-        stability: Stability::Tested,
-        min_ram_mb: 1536,
-        houdini: Some(("http://dl.android-x86.org/houdini/8_y/houdini.sfs", "houdini8_y.sfs", 0)),
-        arm_builtin: false,
-        gpu_recommended: false,
-        summary: "Light and fast. Good for older lab apps and low-RAM laptops.",
-    },
     Image {
         id: "android-x86-7.1",
         title: "Android 7.1 (Nougat)",
@@ -97,6 +63,7 @@ pub static IMAGES: &[Image] = &[
         houdini: Some(("http://dl.android-x86.org/houdini/7_y/houdini.sfs", "houdini7_y.sfs", 0)),
         arm_builtin: false,
         gpu_recommended: false,
+        listed: true,
         summary: "The lightest image (runs in 1 GB). The first Android version with Network Security Config, \
                   which makes it a good starting point for learning certificate pinning and CA trust.",
     },
@@ -119,6 +86,7 @@ pub static IMAGES: &[Image] = &[
         houdini: None,
         arm_builtin: true,
         gpu_recommended: true,
+        listed: true,
         summary: "Newer Android for modern apps (scoped storage, Android 11 permission model). \
                   ARM and ARM64 apps run out of the box. Needs 3 GB+ RAM; GPU graphics makes it smoother on Linux.",
     },
@@ -141,8 +109,48 @@ pub static IMAGES: &[Image] = &[
         houdini: None,
         arm_builtin: true,
         gpu_recommended: true,
+        listed: true,
         summary: "The newest Android here, for apps that need Android 12+ (targetSdk 33). \
                   ARM and ARM64 apps run out of the box. Needs 4 GB+ RAM and a stronger laptop.",
+    },
+    Image {
+        id: "android-x86-9.0",
+        title: "Android 9.0 (Pie)",
+        version: "9.0",
+        api: 28,
+        build: "Android-x86 9.0-r2",
+        family: Family::AndroidX86,
+        file: "android-x86_64-9.0-r2.iso",
+        url: concat!("https://downloads.sourceforge.net/project", "/android-x86/Release%209.0/android-x86_64-9.0-r2.iso"),
+        bytes: 965_738_496,
+        md5: "e9ba997cede7bf3514d2ba3e624ff767",
+        stability: Stability::Tested,
+        min_ram_mb: 1536,
+        houdini: Some(("http://dl.android-x86.org/houdini/9_y/houdini.sfs", "houdini9_y.sfs", 42_778_624)),
+        arm_builtin: false,
+        gpu_recommended: false,
+        listed: false,
+        summary: "Runs most training apps (InsecureBankv2, DIVA, InjuredAndroid, drozer). \
+                  Rooted. User CAs are not trusted by apps, so install your proxy CA as a system CA.",
+    },
+    Image {
+        id: "android-x86-8.1",
+        title: "Android 8.1 (Oreo)",
+        version: "8.1",
+        api: 27,
+        build: "Android-x86 8.1-r6",
+        family: Family::AndroidX86,
+        file: "android-x86_64-8.1-r6.iso",
+        url: concat!("https://downloads.sourceforge.net/project", "/android-x86/Release%208.1/android-x86_64-8.1-r6.iso"),
+        bytes: 888_143_872,
+        md5: "01dc4055d0f848e2dc8bfb113d381e35",
+        stability: Stability::Tested,
+        min_ram_mb: 1536,
+        houdini: Some(("http://dl.android-x86.org/houdini/8_y/houdini.sfs", "houdini8_y.sfs", 0)),
+        arm_builtin: false,
+        gpu_recommended: false,
+        listed: false,
+        summary: "Light and fast. Good for older lab apps and low-RAM laptops.",
     },
 ];
 
@@ -152,6 +160,21 @@ pub fn image(id: &str) -> Option<&'static Image> {
 
 pub fn default_image() -> &'static Image {
     &IMAGES[0]
+}
+
+/// Images offered for new devices.
+pub fn listed() -> impl Iterator<Item = (usize, &'static Image)> {
+    IMAGES.iter().enumerate().filter(|(_, i)| i.listed)
+}
+
+/// Best starting image for this computer: Android 11 when there is hardware
+/// acceleration and enough RAM, otherwise the light Android 7.1.
+pub fn recommended_image(total_mb: u64, accelerated: bool) -> usize {
+    if accelerated && total_mb >= 7500 {
+        IMAGES.iter().position(|i| i.id == "bliss-14").unwrap_or(0)
+    } else {
+        0
+    }
 }
 
 /// Map an ISO file name (older configs only stored the path) to a catalog image.

@@ -37,7 +37,7 @@ const STEPS: [&str; 3] = ["Android version", "Device", "Hardware & options"];
 impl App {
     pub(super) fn open_wizard(&mut self) {
         let (port, _) = qemu::next_free_ports();
-        let img = 0;
+        let img = catalog::recommended_image(self.host.total_mb, self.host.accel_ok);
         let tier = catalog::recommended_tier(Some(self.host.total_mb), IMAGES[img].min_ram_mb);
         let mut w = Wizard {
             step: 0,
@@ -176,7 +176,8 @@ impl App {
         ui.label(RichText::new("Choose the Android version. Each one is downloaded once and shared by all your devices.").color(MUTED));
         ui.add_space(6.0);
         let mut changed = false;
-        for (i, img) in IMAGES.iter().enumerate() {
+        let rec = catalog::recommended_image(self.host.total_mb, self.host.accel_ok);
+        for (i, img) in catalog::listed() {
             let sel = !w.own_disk && w.image == i;
             let ready = qemu::image_ready(img);
             let r = card(ui, sel, ui.available_width() - 28.0, |ui| {
@@ -187,8 +188,11 @@ impl App {
                         Stability::Tested => badge(ui, "Tested", OK),
                         Stability::Experimental => badge(ui, "Experimental", WARN),
                     }
-                    if i == 0 {
+                    if i == rec {
                         badge(ui, "Recommended", ACCENT);
+                    }
+                    if !self.host.accel_ok && img.family == catalog::Family::Bliss {
+                        badge(ui, "Too slow without KVM", WARN);
                     }
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                         if ready {
