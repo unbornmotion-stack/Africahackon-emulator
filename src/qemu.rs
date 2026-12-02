@@ -322,13 +322,18 @@ fn cpio_newc(files: &[(&str, &[u8])]) -> Vec<u8> {
 /// authorisation prompt. /android is the read-only system image, so the edited
 /// prop.default lives in /tmp and is bind-mounted over the original - the same way
 /// BlissOS's own initrd overrides device.prop (the mount survives switch_root).
-const BLISS_ADB_SCRIPT: &str = r#"# AfricaHackOn: adb over TCP for the emulator host
-P=/android/system/etc/prop.default
-if [ -f $P ]; then
-  busybox sed -e 's/^ro.adb.secure=.*/ro.adb.secure=0/' -e 's/^ro.secure=.*/ro.secure=0/' -e 's/^ro.debuggable=.*/ro.debuggable=1/' $P > /tmp/africahackon.prop
-  printf 'persist.sys.usb.config=adb\npersist.adb.tcp.port=5555\nservice.adb.tcp.port=5555\npersist.sys.root_access=3\nservice.adb.root=1\n' >> /tmp/africahackon.prop
-  busybox mount --bind /tmp/africahackon.prop $P
-fi
+const BLISS_ADB_SCRIPT: &str = r#"# AfricaHackOn: adb over TCP (as root) for the emulator host
+# BlissOS 14 keeps these props in etc/prop.default, BlissOS 16 in build.prop.
+n=0
+for P in /android/system/etc/prop.default /android/system/build.prop; do
+  [ -f $P ] || continue
+  n=$((n+1))
+  busybox sed -e 's/^ro.adb.secure=.*/ro.adb.secure=0/' -e 's/^ro.secure=.*/ro.secure=0/' -e 's/^ro.debuggable=.*/ro.debuggable=1/' $P > /tmp/africahackon$n.prop
+  if [ $n = 1 ]; then
+    printf 'persist.sys.usb.config=adb\npersist.adb.tcp.port=5555\nservice.adb.tcp.port=5555\npersist.sys.root_access=3\nservice.adb.root=1\n' >> /tmp/africahackon$n.prop
+  fi
+  busybox mount --bind /tmp/africahackon$n.prop $P
+done
 "#;
 
 /// The image's initrd plus a small extra cpio archive (the kernel unpacks both).

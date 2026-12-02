@@ -41,7 +41,7 @@ The installer is not code-signed yet, so SmartScreen may warn: click *More info 
 
 ## What you get
 - **Devices like Genymotion**: pick an Android version, a phone or tablet model and a hardware tier in a 3-step wizard.
-- **Android versions**: 7.1, 8.1, 9.0 (Android-x86) and 11 (BlissOS), all tested; 13 (BlissOS) experimental. Each is downloaded once and shared by all devices.
+- **Android versions**: 7.1, 8.1, 9.0 (Android-x86) and 11, 13 (BlissOS), all tested. Each is downloaded once and shared by all devices.
 - **Fast downloads**: the fastest mirrors are picked automatically and each image comes down over 6 connections, resumes if interrupted, and is checked against its official MD5. In a classroom, download once and share the `.iso`: others use *Import image file...* (no internet needed).
 - **17 device models**: Tecno Spark 10, Infinix Hot 30, Nokia G21, Samsung Galaxy A14/S10/S23, Redmi Note 12, Pixel 3a/5/7/8 Pro, Nexus 5X, tablets and more, or any custom size.
 - **Hardware tiers**: Light (1.5 GB), Standard (2 GB), Performance (4 GB), Maximum (8 GB). The app suggests the best fit for your laptop.

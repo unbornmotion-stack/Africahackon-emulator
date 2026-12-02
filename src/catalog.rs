@@ -16,6 +16,7 @@ pub enum Stability {
     /// Boots, ADB, APK install, root, proxy/CA and ARM tested by us.
     Tested,
     /// Boots and works for basic use; some features may need manual steps.
+    #[allow(dead_code)] // kept for future images that are not fully tested yet
     Experimental,
 }
 
@@ -135,14 +136,13 @@ pub static IMAGES: &[Image] = &[
         ),
         bytes: 2_342_518_784,
         md5: "25bb76902df3aa2fca2aebf69699728d",
-        stability: Stability::Experimental,
+        stability: Stability::Tested,
         min_ram_mb: 4096,
         houdini: None,
         arm_builtin: true,
         gpu_recommended: true,
         summary: "The newest Android here, for apps that need Android 12+ (targetSdk 33). \
-                  Needs 4 GB+ RAM and a stronger laptop; GPU graphics recommended on Linux. Experimental: \
-                  not yet fully tested with AfricaHackOn.",
+                  ARM and ARM64 apps run out of the box. Needs 4 GB+ RAM and a stronger laptop.",
     },
 ];
 

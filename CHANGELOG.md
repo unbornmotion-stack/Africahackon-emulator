@@ -8,7 +8,7 @@
   against the official MD5 before use; a corrupted download is detected and removed.
 - "Import image file..." (and `africahackon import-image FILE.iso`): copy an image from a
   USB stick or a classmate's laptop instead of downloading it again. Verified by MD5.
-- Android 11 (BlissOS 14) is now tested and works like the other images: phone-sized
+- Android 11 and 13 (BlissOS 14/16) are now tested and works like the other images: phone-sized
   screen, adb with root, system CA, APK install/pull, and ARM + ARM64 apps built in.
 - `africahackon images` shows how much of a partial download is done.
 
