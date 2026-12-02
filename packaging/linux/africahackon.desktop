@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=AfricaHackOn
+GenericName=Android Emulator
+Comment=Lightweight Android emulator for mobile app security learning
+Exec=africahackon
+Icon=africahackon
+Terminal=false
+Categories=Development;Emulator;Security;
+Keywords=android;emulator;apk;mobile;security;pentest;burp;
+StartupWMClass=africahackon

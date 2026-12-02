@@ -1,0 +1,93 @@
+<p align="center"><img src="assets/icon.png" width="96" alt="AfricaHackOn"></p>
+
+<h1 align="center">AfricaHackOn Android Emulator</h1>
+
+<p align="center">
+A lightweight Android emulator for learning mobile application security,<br>
+built for laptops where Genymotion or Android Studio are too heavy.<br>
+<b>Kali / Debian / Ubuntu</b> and <b>Windows 10/11</b>.
+</p>
+
+<p align="center">
+<a href="https://github.com/unbornmotion-stack/africahackon-emulator/releases/latest"><b>⬇ Download the latest release</b></a>
+</p>
+
+---
+
+## Install
+
+### Kali Linux / Debian / Ubuntu
+One line (downloads the latest release and installs it with apt):
+```sh
+curl -fsSL https://raw.githubusercontent.com/unbornmotion-stack/africahackon-emulator/main/install.sh | sh
+```
+Or download `africahackon_amd64.deb` from [Releases](https://github.com/unbornmotion-stack/africahackon-emulator/releases/latest) and run:
+```sh
+sudo apt install ./africahackon_amd64.deb
+```
+apt installs QEMU, adb and curl as needed. Log out and back in once after the first install so KVM acceleration is enabled.
+
+### Windows 10 / 11
+Download **`AfricaHackOn-Setup.exe`** from [Releases](https://github.com/unbornmotion-stack/africahackon-emulator/releases/latest) and run it.
+QEMU and adb are included. Keep **Windows Hypervisor Platform** ticked, and restart if asked.
+The installer is not code-signed yet, so SmartScreen may warn: click *More info → Run anyway*.
+
+### Requirements
+| | Minimum | Comfortable |
+|---|---|---|
+| RAM | 4 GB (Light tier, Android 7.1-9) | 8 GB+ |
+| Disk | 2 GB free + 0.9-2.2 GB per Android version | 10 GB |
+| CPU | 64-bit with VT-x / AMD-V enabled in BIOS | 4+ cores |
+
+## What you get
+- **Devices like Genymotion**: pick an Android version, a phone or tablet model and a hardware tier in a 3-step wizard.
+- **Android versions**: 7.1, 8.1, 9.0 (Android-x86, tested) and 11, 13 (BlissOS, experimental). Each is downloaded once and shared by all devices.
+- **17 device models**: Tecno Spark 10, Infinix Hot 30, Nokia G21, Samsung Galaxy A14/S10/S23, Redmi Note 12, Pixel 3a/5/7/8 Pro, Nexus 5X, tablets and more, or any custom size.
+- **Hardware tiers**: Light (1.5 GB), Standard (2 GB), Performance (4 GB), Maximum (8 GB). The app suggests the best fit for your laptop.
+- **APKs**: drag & drop onto the screen, or queue them for first boot. Launch, uninstall, or pull an installed APK back for static analysis.
+- **ARM apps** on Android 7.1-9 through Intel Houdini (downloaded on demand).
+- **Traffic analysis**: one click sets the proxy to your Burp/mitmproxy and installs its CA as a *system* CA, re-applied at every boot.
+- **Rooted** devices, `adb` on localhost (Frida, objection and drozer work as usual), snapshots, clones, screenshots and screen recording.
+- **Small**: one ~10 MB app; each new device starts at about 1 MB on disk.
+
+## Learning workflow
+1. **New device** → Android 9.0 → Learner Phone → Standard → *Create*.
+2. Drag your target `.apk` onto the device screen.
+3. Start Burp on `127.0.0.1:8080`. In the device's **🔒 Proxy & CA** tool, click *Apply* (proxy `10.0.2.2:8080`), then *Install as system CA*.
+4. Static analysis: **Apps → Pull APK** saves the APK to `Documents/AfricaHackOn/apks/` for jadx, apktool or MobSF.
+5. Dynamic analysis: `adb connect 127.0.0.1:<port>` (shown in **ℹ Device info**), then use Frida, objection or drozer.
+6. Take a **snapshot** before each exercise and restore it afterwards.
+
+## Command line
+```
+africahackon images                       # Android versions you can download
+africahackon profiles                     # device models
+africahackon get-android --image android-x86-8.1
+africahackon start --name lab1 --image android-x86-9.0 --profile pixel-5 --wait
+africahackon install app.apk --name lab1  # installs now, or queues if the device is off
+africahackon apps | pull <pkg> | arm | proxy 10.0.2.2:8080 | install-ca burp.der
+africahackon snapshot create clean | snapshot apply clean | clone | list | stop
+```
+
+## Develop
+```sh
+git clone https://github.com/unbornmotion-stack/africahackon-emulator.git
+cd africahackon-emulator
+code .                                   # VS Code: accept the recommended extensions
+cargo run --release                      # GUI
+./packaging/linux/build-deb.sh           # -> dist/africahackon_<ver>_amd64.deb
+./packaging/windows/build-installer.sh   # -> dist/AfricaHackOn-Setup-<ver>.exe (mingw-w64 + nsis)
+```
+See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) and [CONTRIBUTING.md](CONTRIBUTING.md).
+Pushing a tag `vX.Y.Z` builds both installers on GitHub Actions and publishes a release; the app's *Check for updates* finds it.
+
+## Known limits
+- Android 11/13 (BlissOS) are experimental and need more RAM; GPU graphics (virgl) is Linux-only.
+- arm64-only APKs do not run (no arm64 translator is available for Android-x86). Most APKs also ship armeabi-v7a or x86.
+- Inside VirtualBox/VMware, Windows usually cannot use WHPX, so Android runs much slower there. Real laptops are fine.
+- No Google Play: install apps from APK files.
+
+## License
+GPL-3.0-or-later. Bundles/downloads QEMU (GPL-2.0), Android SDK platform-tools (Apache-2.0),
+Android-x86 and BlissOS (Apache-2.0/GPL). Intel Houdini is downloaded from android-x86.org only when you enable ARM apps.
+**Only test apps and systems you are authorised to test.**

@@ -1,0 +1,119 @@
+//! "Android images" page: download / delete the Android versions in the catalog.
+
+use super::widgets::*;
+use super::{App, Msg};
+use crate::catalog::{self, Stability, IMAGES};
+use crate::{platform, qemu};
+use eframe::egui::{self, RichText};
+
+impl App {
+    pub(super) fn images_page(&mut self, ui: &mut egui::Ui) {
+        egui::Frame::new().inner_margin(egui::Margin::symmetric(24, 18)).show(ui, |ui| {
+            page_header(ui, "Android images", "Download an Android version once; every device you create with it shares the same image.");
+            let used: u64 = IMAGES.iter().map(qemu::image_bytes_on_disk).sum();
+            ui.horizontal(|ui| {
+                ui.label(RichText::new(format!("Using {} in", fmt_bytes(used))).color(MUTED));
+                let dir = qemu::images_dir();
+                if ui.link(dir.to_string_lossy()).clicked() {
+                    let _ = std::fs::create_dir_all(&dir);
+                    platform::open(&dir.to_string_lossy());
+                }
+            });
+            ui.add_space(8.0);
+            egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
+                for img in IMAGES {
+                    self.image_card(ui, img);
+                    ui.add_space(6.0);
+                }
+                ui.add_space(10.0);
+                ui.label(RichText::new("About these images").strong());
+                ui.label(
+                    RichText::new(
+                        "Android-x86 and BlissOS are open-source x86 builds of Android, downloaded from their official \
+                         SourceForge projects. They have no Google Play; install apps from APK files. \
+                         \"Tested\" images are checked by AfricaHackOn for boot, ADB, APK install, root, proxy CA and ARM apps.",
+                    )
+                    .small()
+                    .color(MUTED),
+                );
+            });
+        });
+    }
+
+    fn image_card(&mut self, ui: &mut egui::Ui, img: &'static catalog::Image) {
+        let ready = qemu::image_ready(img);
+        let users = self.instances.iter().filter(|c| c.catalog_image().map(|i| i.id) == Some(img.id)).count();
+        egui::Frame::new().fill(CARD_BG).corner_radius(10).inner_margin(egui::Margin::same(14)).show(ui, |ui| {
+            ui.set_width(ui.available_width());
+            ui.horizontal(|ui| {
+                ui.vertical(|ui| {
+                    ui.horizontal(|ui| {
+                        ui.label(RichText::new(img.title).size(17.0).strong());
+                        ui.label(RichText::new(format!("API {}", img.api)).color(MUTED));
+                        match img.stability {
+                            Stability::Tested => badge(ui, "Tested", OK),
+                            Stability::Experimental => badge(ui, "Experimental", WARN),
+                        }
+                        if img.houdini.is_some() {
+                            badge(ui, "ARM apps", MUTED);
+                        }
+                        if img.gpu_recommended {
+                            badge(ui, "GPU recommended", MUTED);
+                        }
+                    });
+                    ui.label(
+                        RichText::new(format!("{} · {} · needs {} RAM", img.build, fmt_bytes(img.bytes), fmt_mb(img.min_ram_mb as u64)))
+                            .small()
+                            .color(MUTED),
+                    );
+                    ui.add(egui::Label::new(RichText::new(img.summary).small()).wrap());
+                    if users > 0 {
+                        ui.label(RichText::new(format!("Used by {users} device(s)")).small().color(MUTED));
+                    }
+                });
+                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                    if let Some((a, b)) = self.downloads.get(img.id) {
+                        ui.add(egui::ProgressBar::new(*a as f32 / (*b).max(1) as f32).desired_width(200.0).text(format!(
+                            "{} / {}",
+                            fmt_bytes(*a),
+                            fmt_bytes(*b)
+                        )));
+                    } else if ready {
+                        if ui
+                            .add_enabled(users == 0, egui::Button::new("Delete"))
+                            .on_disabled_hover_text("Delete the devices that use it first")
+                            .clicked()
+                        {
+                            self.confirm = Some(("image".into(), img.id.into(), img.title.into()));
+                        }
+                        ui.label(RichText::new("✔ Downloaded").color(OK));
+                    } else {
+                        let partial = qemu::image_bytes_on_disk(img);
+                        let label = if partial > 0 { "Resume download" } else { "Download" };
+                        if primary_button(ui, label).clicked() {
+                            self.download_image(img);
+                        }
+                    }
+                });
+            });
+        });
+    }
+
+    pub(super) fn download_image(&mut self, img: &'static catalog::Image) {
+        if self.downloads.contains_key(img.id) {
+            return;
+        }
+        self.downloads.insert(img.id.into(), (qemu::image_bytes_on_disk(img), img.bytes));
+        let send = self.sender();
+        std::thread::spawn(move || {
+            let s2 = send.clone();
+            let id = img.id.to_string();
+            let r = qemu::download_image(img, move |a, b| s2(Msg::Download(id.clone(), a, b)));
+            send(Msg::DownloadEnd(img.id.into()));
+            send(Msg::Log(match r {
+                Ok(_) => format!("{} downloaded", img.title),
+                Err(e) => format!("error: {e}"),
+            }));
+        });
+    }
+}

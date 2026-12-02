@@ -1,0 +1,8 @@
+/target
+/dist
+/packaging/windows/.cache
+/packaging/windows/.stage
+*.iso
+*.sfs
+*.qcow2
+!/assets/data-template.qcow2

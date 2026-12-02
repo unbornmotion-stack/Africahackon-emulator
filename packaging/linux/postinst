@@ -1,0 +1,19 @@
+#!/bin/sh
+set -e
+if [ "$1" = "configure" ]; then
+    # KVM makes the emulator fast: add the installing user to the kvm group.
+    U="${SUDO_USER:-}"
+    if [ -z "$U" ] && [ -n "${PKEXEC_UID:-}" ]; then U=$(getent passwd "$PKEXEC_UID" | cut -d: -f1); fi
+    if [ -n "$U" ] && [ "$U" != "root" ] && getent group kvm >/dev/null; then
+        if ! id -nG "$U" | tr ' ' '\n' | grep -qx kvm; then
+            usermod -aG kvm "$U" || true
+            echo "AfricaHackOn: added '$U' to the kvm group - log out and back in for full speed."
+        fi
+    fi
+    command -v update-desktop-database >/dev/null && update-desktop-database -q /usr/share/applications || true
+    command -v gtk-update-icon-cache >/dev/null && gtk-update-icon-cache -q -t /usr/share/icons/hicolor || true
+    if [ ! -e /dev/kvm ]; then
+        echo "AfricaHackOn: /dev/kvm not found - enable VT-x/AMD-V in BIOS (or nested virtualization in your VM). It will still run, but slowly."
+    fi
+fi
+exit 0

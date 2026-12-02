@@ -1,0 +1,19 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "type": "lldb",
+      "request": "launch",
+      "name": "Debug GUI",
+      "cargo": { "args": ["build", "--bin=africahackon"] },
+      "args": []
+    },
+    {
+      "type": "lldb",
+      "request": "launch",
+      "name": "Debug CLI: list devices",
+      "cargo": { "args": ["build", "--bin=africahackon"] },
+      "args": ["list"]
+    }
+  ]
+}
