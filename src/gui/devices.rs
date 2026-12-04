@@ -15,6 +15,9 @@ impl App {
                 });
             });
 
+            if !self.setup_hidden && self.setup_needs_attention() {
+                self.setup_card(ui, false);
+            }
             if self.instances.is_empty() && self.pending.is_empty() {
                 self.empty_state(ui);
                 return;

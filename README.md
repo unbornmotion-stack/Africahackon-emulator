@@ -16,13 +16,21 @@ built for laptops where Genymotion or Android Studio are too heavy.<br>
 
 ## Install
 
+**Works on:** Kali Linux (2020 or newer), Debian 12+, Ubuntu 22.04+ and their derivatives (Parrot, Linux Mint,
+Pop!_OS...), and Windows 10/11, on a 64-bit Intel/AMD computer. Tested on clean installs of Kali, Debian 12,
+Ubuntu 22.04 and Ubuntu 24.04.
+
 ### Kali Linux / Debian / Ubuntu: one-line install (recommended)
 Open a terminal and paste:
 ```sh
 curl -fsSL https://raw.githubusercontent.com/unbornmotion-stack/africahackon-emulator/main/install.sh | sh
 ```
-It downloads the latest `.deb` from Releases and installs it with apt, together with QEMU, adb and curl.
-Type your password when asked.
+Type your password when asked. The installer:
+1. checks your computer is supported,
+2. refreshes apt and installs AfricaHackOn with QEMU, adb and curl (and retries if a mirror fails),
+3. sets up KVM acceleration for you (no logout needed),
+4. runs a **setup check** and tells you exactly what, if anything, still needs fixing,
+5. opens AfricaHackOn.
 
 ### Kali Linux / Debian / Ubuntu: .deb file
 1. Download **`africahackon_amd64.deb`** from [Releases](https://github.com/unbornmotion-stack/africahackon-emulator/releases/latest).
@@ -34,8 +42,10 @@ Type your password when asked.
    ```
    Keep the `./` in front of the file name, otherwise apt looks for it online.
 
-**After either Linux install, log out and back in once** (or reboot). The installer adds you to the
-`kvm` group, and that only takes effect in a new session. Without it Android runs much slower.
+Then check everything is ready (and fix what can be fixed automatically):
+```sh
+africahackon doctor --fix
+```
 
 ### Windows 10 / 11: .exe installer
 1. Download **`AfricaHackOn-Setup.exe`** from [Releases](https://github.com/unbornmotion-stack/africahackon-emulator/releases/latest).
@@ -75,13 +85,20 @@ No internet in class? Get the `.iso` from a classmate or USB stick and use
   Phones and images stay in `~/.local/share/rustdroid` (Linux) or `%LOCALAPPDATA%\AfricaHackOn` (Windows); delete that folder to free the space.
 
 ### Problems?
+First run the setup check. In the app it is at the top of **Settings & help** (with **Fix** buttons); in a terminal:
+```sh
+africahackon doctor          # what is wrong and how to fix it
+africahackon doctor --fix    # fix KVM access / load KVM automatically
+```
+
 | You see | Do this |
 |---|---|
-| `apt` errors like *404 Not Found* for other packages | Your Kali package lists are old: run `sudo apt update`, then install again |
-| Top bar says **TCG (no KVM)** | Log out and back in after installing; enable VT-x/AMD-V in the BIOS; in a VM, enable nested virtualization (below) |
+| `apt` errors like *404 Not Found* for other packages | Your package lists are old: `sudo apt update && sudo apt full-upgrade`, then install again (the one-line installer does this for you) |
+| Top bar says **TCG (no KVM)** | Click **Fix** in the setup check (or `africahackon doctor --fix`); if it says there is no VT-x/AMD-V, enable it in the BIOS; in a VM, enable nested virtualization (below) |
+| The window does not open | Run `africahackon` in a terminal to see why; it retries with software graphics by itself. `africahackon doctor` checks the rest |
 | *Android is still starting (adb is offline)* | Wait for the home screen, then try again (normal on the first boot without KVM) |
 | Download is slow | It depends on your internet; download once and share the `.iso` with *Import image file...* |
-| Windows: Android very slow | Turn on *Windows Hypervisor Platform* in *Windows Features* and restart |
+| Windows: Android very slow | Click **Fix** in the setup check (turns on *Windows Hypervisor Platform*), then restart Windows |
 
 ### Requirements
 | | Minimum | Comfortable |

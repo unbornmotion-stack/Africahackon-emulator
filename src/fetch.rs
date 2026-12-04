@@ -42,10 +42,7 @@ const SF_MIRRORS: &[&str] = &[
     "cytranet",
 ];
 
-#[cfg(windows)]
-const NULL: &str = "NUL";
-#[cfg(not(windows))]
-const NULL: &str = "/dev/null";
+use crate::platform::NULL;
 
 /// Downloads in progress: destination -> stop request (0 = run, 1 = pause, 2 = cancel and delete).
 static ACTIVE: Mutex<Vec<(PathBuf, Arc<AtomicU8>)>> = Mutex::new(Vec::new());

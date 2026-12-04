@@ -1,5 +1,25 @@
 # Changelog
 
+## 1.3.1
+- Fixed: the 1.3.0 Linux package only ran on fully updated Kali (it needed glibc 2.43) and failed to
+  start on Debian 12, Ubuntu 22.04/24.04 and older Kali. Linux builds are now made on Debian 11
+  (glibc 2.30) and the package declares the glibc it needs, so apt refuses rather than installing
+  something that cannot start. Tested on clean Kali, Debian 12, Ubuntu 22.04 and 24.04: install,
+  window, Android 7.1 and 11 boot, APK install, proxy.
+- Setup check: `africahackon doctor` (and a card in the app, at first start and in Settings & help)
+  checks QEMU, qemu-img, adb, curl, KVM/WHPX, disk space, RAM and internet, and says exactly how to
+  fix each problem. **Fix** buttons / `africahackon doctor --fix` give KVM access or load the KVM
+  module (asks for the password), or turn on Windows Hypervisor Platform.
+- KVM works right after installing, without logging out (udev "uaccess" rule + ACL for the user).
+- One-line installer: checks the OS/CPU, works as root or with sudo, refreshes stale apt lists and
+  retries failed downloads (`--fix-missing`), explains common apt problems, runs the setup check and
+  opens the app.
+- Windows: the app now detects whether Windows Hypervisor Platform is really running; without it the
+  faster software-emulation boot settings are used, as on Linux.
+- The window falls back to software OpenGL if the graphics driver cannot open it (VMs, remote
+  desktops); `africahackon --version`; a clear message when started without a desktop.
+- Release builds: apt steps time out and retry instead of hanging.
+
 ## 1.3.0
 - Runs better inside virtual machines (VirtualBox, VMware, Hyper-V, QEMU/Proxmox):
   the app detects the hypervisor and, when nested virtualization is off, shows the exact

@@ -13,10 +13,16 @@ mkdir -p "$CACHE" dist
 cargo build --release --target x86_64-pc-windows-gnu
 
 # --- third-party binaries (cached)
-[ -f "$CACHE/$QEMU_SETUP" ] || curl -fL -o "$CACHE/$QEMU_SETUP" "https://qemu.weilnetz.de/w64/$QEMU_SETUP"
-want=$(curl -fsL "https://qemu.weilnetz.de/w64/${QEMU_SETUP%.exe}.sha512" | cut -d' ' -f1)
+# Pinned checksum (from the official .sha512): upstream moves older builds into a
+# yearly archive folder, so try the archive first, then the current folder.
+QEMU_SHA512=5bcf9eed634e8575a37b74f445af41a2fe4106da512d0c30c368301d4c105037fdfab40a5287367a28a957624cddebbc8c07e16c88ab6634f554cdf3d16bf543
+if [ ! -f "$CACHE/$QEMU_SETUP" ]; then
+    Y=$(echo "$QEMU_SETUP" | sed 's/.*-\([0-9]\{4\}\)[0-9]\{4\}\.exe/\1/')
+    curl -fL --retry 3 -o "$CACHE/$QEMU_SETUP" "https://qemu.weilnetz.de/w64/$Y/$QEMU_SETUP" \
+        || curl -fL --retry 3 -o "$CACHE/$QEMU_SETUP" "https://qemu.weilnetz.de/w64/$QEMU_SETUP"
+fi
 have=$(sha512sum "$CACHE/$QEMU_SETUP" | cut -d' ' -f1)
-[ "$want" = "$have" ] || { echo "QEMU installer checksum mismatch"; exit 1; }
+[ "$QEMU_SHA512" = "$have" ] || { echo "QEMU installer checksum mismatch"; rm -f "$CACHE/$QEMU_SETUP"; exit 1; }
 [ -f "$CACHE/platform-tools.zip" ] || curl -fL -o "$CACHE/platform-tools.zip" https://dl.google.com/android/repository/platform-tools-latest-windows.zip
 [ -d "$CACHE/qemu" ] || 7z x -y -o"$CACHE/qemu" "$CACHE/$QEMU_SETUP" >/dev/null
 [ -d "$CACHE/pt" ] || 7z x -y -o"$CACHE/pt" "$CACHE/platform-tools.zip" >/dev/null

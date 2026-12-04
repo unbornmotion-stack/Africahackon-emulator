@@ -1,7 +1,7 @@
 //! AfricaHackOn desktop UI (egui/eframe), Linux (KVM) and Windows (WHPX).
 //!
 //! Layout (Genymotion-style):
-//!   left   navigation rail: Devices, Android images, Settings + running devices
+//!   top    tab bar: Devices, Android images, Settings + running devices
 //!   centre the selected page (device list, device screen, images, settings)
 //!   bottom status bar with the last log line (click to show the full log)
 //!
@@ -13,6 +13,7 @@ mod devices;
 mod images;
 mod player;
 mod settings;
+mod setup;
 mod widgets;
 mod wizard;
 
@@ -38,6 +39,8 @@ pub(crate) enum Msg {
     Update(Result<Option<(String, String)>, String>),
     /// A device was started from the UI: show its screen.
     Open(String),
+    /// Setup check results.
+    Checks(Vec<crate::doctor::Check>),
 }
 
 #[derive(Clone, Default)]
@@ -79,6 +82,9 @@ pub struct App {
     running: HashMap<String, bool>,
     host: HostInfo,
     tools_info: Option<String>,
+    checks: Option<Vec<crate::doctor::Check>>,
+    checking_setup: bool,
+    setup_hidden: bool,
     log: Vec<String>,
     show_log: bool,
     tx: Sender<Msg>,
@@ -180,6 +186,9 @@ impl App {
             running: HashMap::new(),
             host: HostInfo::default(),
             tools_info: None,
+            checks: None,
+            checking_setup: false,
+            setup_hidden: false,
             log: vec![],
             show_log: false,
             tx,
@@ -231,6 +240,7 @@ impl App {
             }
         }
         app.log(format!("AfricaHackOn {} ready", env!("CARGO_PKG_VERSION")));
+        app.run_setup_check();
         app
     }
 
@@ -339,6 +349,13 @@ impl App {
                     }
                 }
                 Msg::Tools(s) => self.tools_info = Some(s),
+                Msg::Checks(c) => {
+                    for f in c.iter().filter(|c| c.level == crate::doctor::Level::Fail) {
+                        self.log(format!("setup: {} - {}", f.title, f.status));
+                    }
+                    self.checks = Some(c);
+                    self.checking_setup = false;
+                }
                 Msg::Update(r) => {
                     self.checking_update = false;
                     self.update = Some(r);

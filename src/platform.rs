@@ -83,6 +83,8 @@ pub fn accel_args() -> Vec<String> {
 
 fn default_accel() -> Vec<&'static str> {
     if cfg!(windows) {
+        // Always try WHPX first (QEMU falls back to TCG by itself), so a wrong
+        // whpx_available() guess can never slow down a machine that has it.
         vec!["-accel", "whpx,kernel-irqchip=off", "-accel", "tcg,thread=multi", "-cpu", "qemu64,+ssse3,+sse4.1,+sse4.2,+popcnt,+cx16"]
     } else if kvm_available() {
         vec!["-enable-kvm", "-cpu", "host"]
@@ -93,7 +95,11 @@ fn default_accel() -> Vec<&'static str> {
 
 pub fn accel_label() -> (&'static str, bool) {
     if cfg!(windows) {
-        ("WHPX / TCG", true)
+        if software_emulation() {
+            ("TCG (WHPX off - slow)", false)
+        } else {
+            ("WHPX", true)
+        }
     } else if !software_emulation() {
         ("KVM", true)
     } else {
@@ -157,6 +163,7 @@ pub fn virtual_machine() -> Option<&'static str> {
 }
 
 /// How to turn on nested virtualization for `vm`, so KVM works inside it.
+#[cfg_attr(windows, allow(dead_code))]
 pub fn nested_virt_steps(vm: &str) -> Vec<String> {
     let host = match vm {
         "VirtualBox" => vec![
@@ -186,10 +193,71 @@ pub fn nested_virt_steps(vm: &str) -> Vec<String> {
 /// True when Android runs in pure software emulation (TCG) on Linux: no usable
 /// /dev/kvm, or forced with RUSTDROID_ACCEL=tcg.
 pub fn software_emulation() -> bool {
+    let forced = std::env::var("RUSTDROID_ACCEL").map(|a| a.starts_with("tcg")).unwrap_or(false);
     if cfg!(windows) {
-        return false;
+        return forced || !whpx_available();
     }
-    std::env::var("RUSTDROID_ACCEL").map(|a| a.starts_with("tcg")).unwrap_or(false) || !kvm_available()
+    forced || !kvm_available()
+}
+
+/// /dev/null for child process output.
+#[cfg(windows)]
+pub const NULL: &str = "NUL";
+#[cfg(not(windows))]
+pub const NULL: &str = "/dev/null";
+
+/// Windows: the "Windows Hypervisor Platform" feature is installed.
+pub fn whpx_feature_installed() -> bool {
+    cfg!(windows)
+        && std::env::var("SystemRoot")
+            .map(|r| Path::new(&r).join("System32").join("WinHvPlatform.dll").exists())
+            .unwrap_or(false)
+}
+
+/// Windows: WHPX can actually be used - the feature is installed and Hyper-V is
+/// running underneath Windows (CPUID hypervisor vendor "Microsoft Hv"; inside a
+/// VirtualBox/VMware guest without nested virtualization it is theirs instead).
+pub fn whpx_available() -> bool {
+    whpx_feature_installed() && hypervisor_vendor().as_deref() == Some("Microsoft Hv")
+}
+
+/// CPUID hypervisor vendor string, if a hypervisor is present.
+pub fn hypervisor_vendor() -> Option<String> {
+    #[cfg(target_arch = "x86_64")]
+    {
+        use std::arch::x86_64::__cpuid;
+        #[allow(unused_unsafe)]
+        let (l1, l4) = unsafe { (__cpuid(1), __cpuid(0x4000_0000)) };
+        if l1.ecx & (1 << 31) == 0 {
+            return None;
+        }
+        let mut b = Vec::with_capacity(12);
+        for r in [l4.ebx, l4.ecx, l4.edx] {
+            b.extend_from_slice(&r.to_le_bytes());
+        }
+        Some(String::from_utf8_lossy(&b).trim_end_matches('\0').to_string())
+    }
+    #[cfg(not(target_arch = "x86_64"))]
+    None
+}
+
+/// Free space (MiB) on the disk holding `p`.
+pub fn free_disk_mb(p: &Path) -> Option<u64> {
+    #[cfg(unix)]
+    {
+        let out = cmd("df").arg("-Pk").arg(p).output().ok()?;
+        let text = String::from_utf8_lossy(&out.stdout);
+        let kb: u64 = text.lines().nth(1)?.split_whitespace().nth(3)?.parse().ok()?;
+        Some(kb / 1024)
+    }
+    #[cfg(windows)]
+    {
+        use std::os::windows::ffi::OsStrExt;
+        use windows_sys::Win32::Storage::FileSystem::GetDiskFreeSpaceExW;
+        let w: Vec<u16> = p.as_os_str().encode_wide().chain(std::iter::once(0)).collect();
+        let mut free: u64 = 0;
+        (unsafe { GetDiskFreeSpaceExW(w.as_ptr(), &mut free, std::ptr::null_mut(), std::ptr::null_mut()) } != 0).then_some(free >> 20)
+    }
 }
 
 pub fn kvm_available() -> bool {

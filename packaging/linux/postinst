@@ -1,19 +1,26 @@
 #!/bin/sh
 set -e
 if [ "$1" = "configure" ]; then
-    # KVM makes the emulator fast: add the installing user to the kvm group.
+    # KVM makes Android fast. Give the installing user access now (ACL) and for
+    # future logins (kvm group); our udev rule also grants it to whoever is
+    # logged in at the desktop, so no logout is needed.
     U="${SUDO_USER:-}"
     if [ -z "$U" ] && [ -n "${PKEXEC_UID:-}" ]; then U=$(getent passwd "$PKEXEC_UID" | cut -d: -f1); fi
     if [ -n "$U" ] && [ "$U" != "root" ] && getent group kvm >/dev/null; then
-        if ! id -nG "$U" | tr ' ' '\n' | grep -qx kvm; then
-            usermod -aG kvm "$U" || true
-            echo "AfricaHackOn: added '$U' to the kvm group - log out and back in for full speed."
-        fi
+        id -nG "$U" | tr ' ' '\n' | grep -qx kvm || usermod -aG kvm "$U" || true
+    fi
+    if command -v udevadm >/dev/null 2>&1; then
+        udevadm control --reload-rules 2>/dev/null || true
+        [ -e /dev/kvm ] && udevadm trigger --name-match=kvm 2>/dev/null || true
+    fi
+    if [ -e /dev/kvm ] && [ -n "$U" ] && [ "$U" != "root" ] && command -v setfacl >/dev/null 2>&1; then
+        setfacl -m "u:$U:rw" /dev/kvm 2>/dev/null || true
     fi
     command -v update-desktop-database >/dev/null && update-desktop-database -q /usr/share/applications || true
     command -v gtk-update-icon-cache >/dev/null && gtk-update-icon-cache -q -t /usr/share/icons/hicolor || true
     if [ ! -e /dev/kvm ]; then
-        echo "AfricaHackOn: /dev/kvm not found - enable VT-x/AMD-V in BIOS (or nested virtualization in your VM). It will still run, but slowly."
+        echo "AfricaHackOn: no KVM on this computer (turn on VT-x/AMD-V in the BIOS, or nested virtualization"
+        echo "for this VM). It still works, but slowly. Run 'africahackon doctor' for details."
     fi
 fi
 exit 0

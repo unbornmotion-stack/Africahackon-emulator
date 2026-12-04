@@ -55,6 +55,7 @@ impl App {
         egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
             egui::Frame::new().inner_margin(egui::Margin::symmetric(24, 18)).show(ui, |ui| {
                 page_header(ui, "Settings & help", "");
+                self.setup_card(ui, true);
 
                 section(ui, "This computer", |ui| {
                     let h = self.host.clone();
@@ -63,30 +64,6 @@ impl App {
                         status_dot(ui, if h.accel_ok { OK } else { WARN });
                         ui.label(format!("Acceleration: {}", h.accel));
                     });
-                    if !h.accel_ok {
-                        ui.label(RichText::new("Android will be very slow without acceleration. To fix it:").color(WARN));
-                        if cfg!(windows) {
-                            ui.label("Turn on \"Windows Hypervisor Platform\" in Windows Features (or re-run the installer) and restart.");
-                        } else if let Some(vm) = platform::virtual_machine() {
-                            ui.label(format!("AfricaHackOn is running inside {vm} without nested virtualization, so Android is emulated in software (5-20x slower)."));
-                            for (n, step) in platform::nested_virt_steps(vm).iter().enumerate() {
-                                ui.label(format!("{}. {step}", n + 1));
-                            }
-                            ui.label(
-                                RichText::new("Until then: use Android 7.1 (the lightest), run one device at a time and give the VM 4+ CPU cores. The first boot can take 5-10 minutes.")
-                                    .small()
-                                    .color(MUTED),
-                            );
-                        } else {
-                            ui.label("1. Enable VT-x / AMD-V (SVM) in your BIOS/UEFI.");
-                            ui.label("2. Run in a terminal:");
-                            ui.code("sudo usermod -aG kvm $USER");
-                            ui.label("3. Log out and back in.");
-                        }
-                    }
-                    if cfg!(windows) {
-                        ui.label(RichText::new("Inside VirtualBox/VMware, Windows cannot use WHPX unless nested virtualization is enabled; AfricaHackOn then falls back to slower software emulation.").small().color(MUTED));
-                    }
                 });
 
                 section(ui, "Folders", |ui| {

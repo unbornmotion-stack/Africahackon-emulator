@@ -1,6 +1,6 @@
 [package]
 name = "africahackon"
-version = "1.3.0"
+version = "1.3.1"
 edition = "2021"
 description = "AfricaHackOn - lightweight QEMU Android emulator for mobile security learning"
 license = "GPL-3.0-or-later"
@@ -26,7 +26,7 @@ eframe = { version = "0.37", default-features = false, features = ["glow", "defa
 # rasterizer on VMs / laptops without proper GPU drivers).
 [target.'cfg(windows)'.dependencies]
 eframe = { version = "0.37", default-features = false, features = ["wgpu", "default_fonts"] }
-windows-sys = { version = "0.59", features = ["Win32_Foundation", "Win32_System_Threading", "Win32_System_Console", "Win32_System_SystemInformation"] }
+windows-sys = { version = "0.59", features = ["Win32_Foundation", "Win32_System_Threading", "Win32_System_Console", "Win32_System_SystemInformation", "Win32_Storage_FileSystem"] }
 
 [build-dependencies]
 

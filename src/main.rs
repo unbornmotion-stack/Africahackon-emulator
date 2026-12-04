@@ -3,6 +3,7 @@
 
 mod adb;
 mod catalog;
+mod doctor;
 mod fetch;
 mod gui;
 mod iso;
@@ -18,6 +19,8 @@ const USAGE: &str = "africahackon - lightweight Android emulator for mobile secu
 
 USAGE:
     africahackon                         open the GUI
+    africahackon doctor [--fix]          check this computer is ready (QEMU, adb, KVM/WHPX, disk, internet)
+    africahackon --version
     africahackon images                  list downloadable Android versions
     africahackon profiles                list device models (phones, tablets)
     africahackon get-android [--image ID]   download an Android version and create a device for it
@@ -56,13 +59,34 @@ QEMU_BIN / QEMU_IMG / ADB override the helper programs. RUSTDROID_HOME overrides
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
     if args.is_empty() {
-        if let Err(e) = gui::run() {
-            eprintln!("GUI: {e}");
-            std::process::exit(1);
-        }
+        open_gui();
         return;
     }
     platform::attach_console();
+    if matches!(args[0].as_str(), "--version" | "-V" | "version") {
+        println!("africahackon {}", env!("CARGO_PKG_VERSION"));
+        return;
+    }
+    if args[0] == "doctor" {
+        println!("AfricaHackOn {} setup check\n", env!("CARGO_PKG_VERSION"));
+        let mut checks = doctor::run();
+        if args.iter().any(|a| a == "--fix") {
+            let fixes: Vec<_> = checks.iter().filter_map(|c| c.fix).collect();
+            for f in &fixes {
+                println!("fixing: {f:?}");
+                println!("  {}", doctor::apply(*f).unwrap_or_else(|e| format!("error: {e}")));
+            }
+            if !fixes.is_empty() {
+                println!();
+                checks = doctor::run();
+            }
+        } else if checks.iter().any(|c| c.fix.is_some()) {
+            println!("(run 'africahackon doctor --fix' to fix the items marked Fix automatically)\n");
+        }
+        let good = doctor::print(&checks);
+        println!("\n{}", if good { "Ready. Start the app from the menu, or run: africahackon" } else { "Fix the FAIL items above, then run: africahackon doctor" });
+        std::process::exit(if good { 0 } else { 1 });
+    }
     match cli(&args) {
         Ok(msg) => {
             use std::io::Write;
@@ -74,6 +98,34 @@ fn main() {
             std::process::exit(1);
         }
     }
+}
+
+/// Open the GUI. On Linux, if the graphics driver cannot give us OpenGL (some
+/// VMs, remote desktops, broken drivers), retry once with Mesa's software renderer.
+fn open_gui() {
+    #[cfg(unix)]
+    if std::env::var_os("DISPLAY").is_none() && std::env::var_os("WAYLAND_DISPLAY").is_none() {
+        eprintln!("africahackon: no desktop session found (DISPLAY/WAYLAND_DISPLAY not set).");
+        eprintln!("Start it from the applications menu of your desktop, or use the command line: africahackon --help");
+        std::process::exit(1);
+    }
+    let Err(e) = gui::run() else { return };
+    #[cfg(unix)]
+    if std::env::var_os("AFRICAHACKON_SOFTWARE_GL").is_none() {
+        eprintln!("GUI: {e} - retrying with software rendering");
+        if let Ok(exe) = std::env::current_exe() {
+            let status = std::process::Command::new(exe)
+                .env("AFRICAHACKON_SOFTWARE_GL", "1")
+                .env("LIBGL_ALWAYS_SOFTWARE", "1")
+                .env("WINIT_UNIX_BACKEND", "x11")
+                .status();
+            std::process::exit(status.map(|s| s.code().unwrap_or(1)).unwrap_or(1));
+        }
+    }
+    eprintln!("GUI: {e}");
+    platform::attach_console();
+    eprintln!("The window could not open. Run 'africahackon doctor' and see the README's Problems section.");
+    std::process::exit(1);
 }
 
 fn running_serial(name: &str) -> Result<String, String> {
