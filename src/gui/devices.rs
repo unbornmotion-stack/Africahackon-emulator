@@ -116,6 +116,7 @@ impl App {
         let running = self.is_running(&c.name);
         let busy = self.busy.contains(&c.name);
         let fill = if running { pal().card_run } else { pal().card_bg };
+        let mut actions = egui::Rect::NOTHING; // where the row's buttons are
         let resp = surface()
             .fill(fill)
             .stroke(egui::Stroke::new(1.0, if running { pal().ok.gamma_multiply(0.5) } else { pal().border }))
@@ -197,7 +198,7 @@ impl App {
                             }
                         });
                         if running {
-                            if ui.button("■ Stop").clicked() {
+                            if stop_button(ui, self.stopping.contains(&c.name)).clicked() {
                                 self.stop_device(&c.name);
                             }
                             if primary_button(ui, "Open").clicked() {
@@ -206,11 +207,18 @@ impl App {
                         } else if primary_button(ui, "▶ Start").clicked() {
                             self.start_device(c.clone());
                         }
+                        actions = ui.min_rect().expand(4.0);
                     });
                 });
             })
             .response;
-        if resp.interact(egui::Sense::click()).double_clicked() {
+        // Double-click on the row background (not on its buttons) opens / starts the device.
+        // Not `resp.interact(click)`: that registers a click target over the whole row,
+        // on top of the row's own buttons, and swallowed clicks on the ☰ menu.
+        let row_dbl = ui.input(|i| i.pointer.button_double_clicked(egui::PointerButton::Primary))
+            && ui.rect_contains_pointer(resp.rect)
+            && !ui.ctx().pointer_hover_pos().is_some_and(|p| actions.contains(p));
+        if row_dbl {
             if running {
                 self.page = Page::Device(c.name.clone());
             } else {

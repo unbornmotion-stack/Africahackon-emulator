@@ -329,6 +329,22 @@ pub fn version_tile(ui: &mut egui::Ui, version: &str, api: u32, size: f32) {
     p.text(r.center(), egui::Align2::CENTER_CENTER, short, egui::FontId::new(size * 0.46, bold()), Color32::WHITE);
 }
 
+/// Outlined red "Stop" button; shows "Stopping..." with a spinner while `busy`.
+pub fn stop_button(ui: &mut egui::Ui, busy: bool) -> egui::Response {
+    if busy {
+        return ui.add_enabled(false, egui::Button::new("Stopping...").min_size(egui::vec2(0.0, 34.0)).corner_radius(9));
+    }
+    let c = pal().err;
+    ui.add(
+        egui::Button::new(RichText::new("■ Stop").family(bold()).color(c))
+            .fill(c.gamma_multiply(0.12))
+            .stroke(egui::Stroke::new(1.0, c.gamma_multiply(0.7)))
+            .corner_radius(9)
+            .min_size(egui::vec2(0.0, 34.0)),
+    )
+    .on_hover_text("Shut the device down now (saves its data first)")
+}
+
 pub fn primary_button(ui: &mut egui::Ui, text: &str) -> egui::Response {
     ui.add(egui::Button::new(RichText::new(text).family(bold()).color(Color32::WHITE)).fill(BUTTON_RED).corner_radius(9).min_size(egui::vec2(0.0, 34.0)))
 }

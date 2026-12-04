@@ -602,17 +602,19 @@ pub fn stop(name: &str) -> Result<String, String> {
     let Some(pid) = running_pid(name) else {
         return Ok(format!("instance '{name}' is not running"));
     };
+    // Fast and safe: flush Android's file writes (`sync`, at most 3 s), then tell QEMU
+    // to quit, which closes the disk images cleanly. A guest power-down (ACPI) is not
+    // used: Android-x86 often shows a dialog or takes a minute without KVM.
+    if let Ok(c) = load_config(name) {
+        let serial = c.adb_serial();
+        let (tx, rx) = std::sync::mpsc::channel();
+        std::thread::spawn(move || {
+            let _ = tx.send(crate::adb::shell(&serial, "sync"));
+        });
+        let _ = rx.recv_timeout(Duration::from_secs(3));
+    }
     if let Ok(mut q) = Qmp::connect(name) {
-        let _ = q.exec("system_powerdown");
-        let t = Instant::now();
-        while t.elapsed() < Duration::from_secs(8) && platform::pid_alive(pid) {
-            std::thread::sleep(Duration::from_millis(250));
-        }
-        if platform::pid_alive(pid) {
-            if let Ok(mut q) = Qmp::connect(name) {
-                let _ = q.exec("quit");
-            }
-        }
+        let _ = q.exec("quit");
     }
     let wait = |secs| {
         let t = Instant::now();

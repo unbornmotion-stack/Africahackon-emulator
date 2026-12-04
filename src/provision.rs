@@ -48,6 +48,16 @@ pub fn run(name: &str, log: &dyn Fn(String)) -> Result<bool, String> {
     if bliss {
         // BlissOS ships three launchers and asks which one to use; pick the phone launcher.
         let _ = adb::shell(&serial, "cmd package set-home-activity com.android.launcher3/com.bliss.launcher.BlissLauncher && input keyevent HOME");
+    } else if !adb::shell(&serial, "pm list packages -e com.farmerbb.taskbar").unwrap_or_default().trim().is_empty() {
+        // Android-x86 also ships Taskbar, a desktop-PC launcher that shows a small floating
+        // start menu instead of a phone home screen. Switch it off and use the phone launcher.
+        let _ = adb::root_shell(
+            &serial,
+            "for p in $(pm list packages com.farmerbb.taskbar | cut -d: -f2); do pm disable-user $p >/dev/null 2>&1; done; \
+             cmd package set-home-activity com.android.launcher3/com.android.launcher3.Launcher >/dev/null 2>&1; \
+             input keyevent HOME; true",
+        );
+        log("using the phone launcher (desktop-style Taskbar switched off)".into());
     }
     if has_ca {
         let r = std::fs::read(qemu::ca_path(name)).map_err(|e| e.to_string()).and_then(|der| adb::install_system_ca_bytes(&serial, &der));

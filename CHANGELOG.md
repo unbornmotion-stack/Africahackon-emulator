@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.4.1
+- Fixed: the ☰ menu on each device row (Clone, Snapshots, Show files, Delete) did not open.
+- Stopping a phone is now near-instant (about 1 s instead of up to 13 s, no more force shutdown):
+  Android's writes are flushed first, then the emulator closes its disks cleanly.
+- Running phones get a clear red **Stop** button right on the Devices page (and "Stopping..." while it
+  shuts down), next to **Open**.
+- Android 10 (and other Android-x86 versions) now open to the normal full-screen phone home screen.
+  The desktop-style Taskbar launcher, which showed a small floating start menu, is switched off
+  automatically, also on existing phones at their next start.
+
 ## 1.4.0
 - Light and dark mode: ☀/🌙 switch in the top bar, or *Settings & help → Appearance*
   (Same as system / Dark / Light). Saved between runs.

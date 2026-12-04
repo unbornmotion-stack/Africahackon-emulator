@@ -55,7 +55,7 @@ impl App {
                 }
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                     if running {
-                        if ui.button("■ Stop").clicked() {
+                        if stop_button(ui, self.stopping.contains(name)).clicked() {
                             self.stop_device(name);
                         }
                     } else if primary_button(ui, "▶ Start").clicked() {

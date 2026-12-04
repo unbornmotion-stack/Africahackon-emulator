@@ -106,6 +106,8 @@ pub struct App {
     /// per download: (last sample time, bytes at that time, smoothed bytes/s)
     dl_rate: HashMap<String, (std::time::Instant, u64, f64)>,
     busy: HashSet<String>,
+    /// Devices being shut down (cleared once they are no longer running).
+    stopping: std::collections::HashSet<String>,
     /// devices being created in the background (download + create + boot)
     pending: HashMap<String, String>,
 
@@ -209,6 +211,7 @@ impl App {
             downloads: HashMap::new(),
             dl_rate: HashMap::new(),
             busy: HashSet::new(),
+            stopping: Default::default(),
             pending: HashMap::new(),
             vnc: None,
             tex: None,
@@ -410,6 +413,9 @@ impl App {
             let _ = adb::finish_recording(&serial, child);
         }
         let n = name.to_string();
+        if !self.stopping.insert(n.clone()) {
+            return; // already stopping
+        }
         self.log(format!("stopping '{n}'..."));
         self.job(move || qemu::stop(&n));
     }
@@ -649,6 +655,8 @@ impl eframe::App for App {
         let ctx = ui.ctx().clone();
         self.sync_appearance(&ctx);
         self.poll();
+        let running: Vec<String> = self.running.iter().filter(|(_, r)| **r).map(|(n, _)| n.clone()).collect();
+        self.stopping.retain(|n| running.contains(n));
         self.sync_vnc();
 
         // drag & drop APKs anywhere on the window
