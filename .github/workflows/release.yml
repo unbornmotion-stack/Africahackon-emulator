@@ -50,12 +50,11 @@ jobs:
           cp AfricaHackOn-Setup-*.exe AfricaHackOn-Setup.exe
           sha256sum *.deb *.exe > SHA256SUMS.txt
           ls -la
+      - name: Release notes (instructions + CHANGELOG section)
+        run: ./packaging/release-notes.sh "${GITHUB_REF_NAME#v}" > "$RUNNER_TEMP/notes.md" && cat "$RUNNER_TEMP/notes.md"
       - uses: softprops/action-gh-release@v2
         if: startsWith(github.ref, 'refs/tags/')
         with:
           files: dist/*
           generate_release_notes: true
-          body: |
-            **Kali / Debian / Ubuntu:** download `africahackon_amd64.deb`, then `sudo apt install ./africahackon_amd64.deb`
-            (or run the one-line installer in the README).
-            **Windows 10/11:** download and run `AfricaHackOn-Setup.exe`.
+          body_path: ${{ runner.temp }}/notes.md

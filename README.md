@@ -50,8 +50,10 @@ africahackon doctor --fix
 ### Windows 10 / 11: .exe installer
 1. Download **`AfricaHackOn-Setup.exe`** from [Releases](https://github.com/unbornmotion-stack/africahackon-emulator/releases/latest).
 2. Double-click it. The installer is not code-signed yet, so if SmartScreen warns, click *More info → Run anyway*.
-3. Keep **Windows Hypervisor Platform** ticked (it makes Android fast), click *Install*, and restart if asked.
-   QEMU and adb are included; nothing else to install.
+3. Keep **Windows Hypervisor Platform** ticked (it makes Android fast), click *Install*, and **restart Windows if asked**
+   (acceleration only starts working after the restart). QEMU and adb are included; nothing else to install.
+4. Leave *Start AfricaHackOn* ticked on the last page and click *Finish*. The app opens with a **setup check**:
+   if it shows **Fix** next to *Hardware acceleration*, click it (accept the admin prompt) and restart Windows.
 
 ## Run the emulator
 
@@ -129,9 +131,16 @@ in *Settings & help*. In short, with the VM shut down, on the host:
 - **Hyper-V**: `Set-VMProcessor -VMName "<VM name>" -ExposeVirtualizationExtensions $true`.
 - **Proxmox / virt-manager**: CPU type `host`.
 
-Then inside the VM run `sudo usermod -aG kvm $USER`, log out and back in; the top bar shows **KVM**.
-Without it the app falls back to software emulation: use Android 7.1, one device at a time, and give
-the VM 4+ CPU cores and 4 GB+ RAM. Downloads are not affected (they depend on the network).
+Then start the VM (a full start, not a saved state):
+- **Linux VM (Kali, Ubuntu...)**: run `africahackon doctor --fix`; the top bar shows **KVM**.
+- **Windows VM**: tick *Windows Hypervisor Platform* in *Turn Windows features on or off* (the installer does this),
+  restart, and check the top bar shows **WHPX**. Windows inside VirtualBox does not always manage to use it even with
+  nested virtualization on (it works more reliably in VMware and Hyper-V); if the top bar still says
+  **TCG (WHPX off)**, AfricaHackOn runs in software mode.
+
+Software mode works everywhere but is slower: use Android 7.1 (ready in about 2-3 minutes; Android 11/13 are too
+heavy), one device at a time, and give the VM 4+ CPU cores and 4 GB+ RAM. Downloads are not affected (they depend
+on the network). Testing the Windows version is best done on a real Windows laptop.
 
 ## Learning workflow
 1. **New device** → Android 11 (or 7.1 on a 4 GB laptop) → Learner Phone → Standard → *Create*.
