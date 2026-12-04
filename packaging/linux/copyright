@@ -2,7 +2,9 @@ AfricaHackOn - lightweight Android emulator for mobile security learning.
 License: GPL-3.0-or-later
 
 Downloaded at runtime (not shipped in this package):
- - Android-x86 9.0-r2 ISO (https://www.android-x86.org) - Apache-2.0 / GPL (kernel)
+ - Android-x86 10 community build (https://archive.org/details/androidx86-10-isos) and
+   BlissOS 14/15/16 ISOs (https://sourceforge.net/projects/blissos-x86) - Apache-2.0 / GPL (kernel)
  - Intel Houdini ARM translator (dl.android-x86.org) - proprietary, fetched on demand
    only when the user enables "ARM apps", exactly as Android-x86 itself does.
+Bundles the Lato font (SIL Open Font License 1.1, see LICENSE-Lato-font.txt).
 Uses QEMU (GPL-2.0) and Android platform-tools adb from the system packages.

@@ -45,6 +45,7 @@ cp "$Q/COPYING" "$B/licenses/QEMU-COPYING.txt"; cp "$Q/COPYING.LIB" "$B/licenses
 cp "$CACHE/pt/platform-tools/adb.exe" "$CACHE/pt/platform-tools/AdbWinApi.dll" "$CACHE/pt/platform-tools/AdbWinUsbApi.dll" "$B/platform-tools/"
 [ -f "$CACHE/pt/platform-tools/NOTICE.txt" ] && cp "$CACHE/pt/platform-tools/NOTICE.txt" "$B/licenses/adb-NOTICE.txt"
 cp packaging/linux/copyright "$B/licenses/AfricaHackOn.txt"
+cp assets/fonts/LICENSE-Lato.txt "$B/licenses/Lato-font.txt"
 cp assets/icon.ico "$STAGE/"
 cat > "$STAGE/LICENSE.txt" <<LIC
 AfricaHackOn $VER - lightweight Android emulator for mobile security learning.

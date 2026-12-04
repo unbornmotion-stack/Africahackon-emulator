@@ -48,24 +48,29 @@ pub struct Image {
 
 pub static IMAGES: &[Image] = &[
     Image {
-        id: "android-x86-7.1",
-        title: "Android 7.1 (Nougat)",
-        version: "7.1",
-        api: 25,
-        build: "Android-x86 7.1-r5",
+        id: "android-10",
+        title: "Android 10",
+        version: "10",
+        api: 29,
+        build: "Android-x86 10 (q-x86 userdebug, community build)",
         family: Family::AndroidX86,
-        file: "android-x86_64-7.1-r5.iso",
-        url: concat!("https://downloads.sourceforge.net/project", "/android-x86/Release%207.1/android-x86_64-7.1-r5.iso"),
-        bytes: 921_698_304,
-        md5: "df88cdebf2cda94c3ec1bfc6d201b11f",
+        file: "android-x86_64-10-userdebug.iso",
+        // Android-x86 never released 10 officially; this is a build of the project's
+        // q-x86 branch by Deboniet (https://github.com/deboniet/android-x86-iso).
+        url: "https://archive.org/download/androidx86-10-isos/Android%2010%20x64%20%28Userdebug%29.iso",
+        bytes: 783_286_272,
+        md5: "1b1010630542bdeba3e873360fd14601",
         stability: Stability::Tested,
-        min_ram_mb: 1024,
-        houdini: Some(("http://dl.android-x86.org/houdini/7_y/houdini.sfs", "houdini7_y.sfs", 0)),
+        min_ram_mb: 2048,
+        // No working ARM translator: q-x86 looks for houdini9_y.sfs, but that pack fails to load
+        // on Android 10 ("cannot locate symbol android_get_application_target_sdk_version").
+        // ARM-only APKs: use Android 11-13 (BlissOS, translator built in).
+        houdini: None,
         arm_builtin: false,
         gpu_recommended: false,
         listed: true,
-        summary: "The lightest image (runs in 1 GB). The first Android version with Network Security Config, \
-                  which makes it a good starting point for learning certificate pinning and CA trust.",
+        summary: "The lightest current Android here (runs in 2 GB). Scoped storage arrives here (opt-out), \
+                  and user CAs are not trusted by apps, so install your proxy CA as a system CA.",
     },
     Image {
         id: "bliss-14",
@@ -91,6 +96,29 @@ pub static IMAGES: &[Image] = &[
                   ARM and ARM64 apps run out of the box. Needs 3 GB+ RAM; GPU graphics makes it smoother on Linux.",
     },
     Image {
+        id: "bliss-15",
+        title: "Android 12",
+        version: "12",
+        api: 32,
+        build: "BlissOS 15.9.2 (Android 12L, FOSS)",
+        family: Family::Bliss,
+        file: "Bliss-v15.9.2-x86_64-OFFICIAL-foss-20241011.iso",
+        url: concat!(
+            "https://downloads.sourceforge.net/project",
+            "/blissos-x86/Official/BlissOS15/FOSS/Generic/Bliss-v15.9.2-x86_64-OFFICIAL-foss-20241011.iso"
+        ),
+        bytes: 2_019_557_376,
+        md5: "7473f738d56f6652c7061d9bcb10f5f6",
+        stability: Stability::Tested,
+        min_ram_mb: 3072,
+        houdini: None,
+        arm_builtin: true,
+        gpu_recommended: true,
+        listed: true,
+        summary: "Android 12 privacy changes (approximate location, clipboard and camera/mic indicators, \
+                  exported-component rules). ARM and ARM64 apps run out of the box. Needs 3 GB+ RAM.",
+    },
+    Image {
         id: "bliss-16",
         title: "Android 13",
         version: "13",
@@ -112,6 +140,26 @@ pub static IMAGES: &[Image] = &[
         listed: true,
         summary: "The newest Android here, for apps that need Android 12+ (targetSdk 33). \
                   ARM and ARM64 apps run out of the box. Needs 4 GB+ RAM and a stronger laptop.",
+    },
+    Image {
+        id: "android-x86-7.1",
+        title: "Android 7.1 (Nougat)",
+        version: "7.1",
+        api: 25,
+        build: "Android-x86 7.1-r5",
+        family: Family::AndroidX86,
+        file: "android-x86_64-7.1-r5.iso",
+        url: concat!("https://downloads.sourceforge.net/project", "/android-x86/Release%207.1/android-x86_64-7.1-r5.iso"),
+        bytes: 921_698_304,
+        md5: "df88cdebf2cda94c3ec1bfc6d201b11f",
+        stability: Stability::Tested,
+        min_ram_mb: 1024,
+        houdini: Some(("http://dl.android-x86.org/houdini/7_y/houdini.sfs", "houdini7_y.sfs", 0)),
+        arm_builtin: false,
+        gpu_recommended: false,
+        listed: false,
+        summary: "The lightest image (runs in 1 GB). The first Android version with Network Security Config, \
+                  which makes it a good starting point for learning certificate pinning and CA trust.",
     },
     Image {
         id: "android-x86-9.0",
@@ -168,7 +216,7 @@ pub fn listed() -> impl Iterator<Item = (usize, &'static Image)> {
 }
 
 /// Best starting image for this computer: Android 11 when there is hardware
-/// acceleration and enough RAM, otherwise the light Android 7.1.
+/// acceleration and enough RAM, otherwise the light Android 10.
 pub fn recommended_image(total_mb: u64, accelerated: bool) -> usize {
     if accelerated && total_mb >= 7500 {
         IMAGES.iter().position(|i| i.id == "bliss-14").unwrap_or(0)

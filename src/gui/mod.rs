@@ -8,6 +8,7 @@
 //! All slow work (QEMU, adb, downloads, process checks) runs on background
 //! threads and reports back through `Msg`, so the UI never blocks.
 
+mod appearance;
 mod browser;
 mod devices;
 mod images;
@@ -18,7 +19,7 @@ mod widgets;
 mod wizard;
 
 use crate::{adb, platform, qemu, vnc};
-use eframe::egui::{self, Color32, RichText};
+use eframe::egui::{self, RichText};
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::process::Child;
@@ -83,6 +84,8 @@ pub struct App {
     host: HostInfo,
     tools_info: Option<String>,
     checks: Option<Vec<crate::doctor::Check>>,
+    appearance: appearance::Appearance,
+    applied_style: Option<(bool, f32)>,
     checking_setup: bool,
     setup_hidden: bool,
     log: Vec<String>,
@@ -174,7 +177,7 @@ fn spawn_refresher(tx: Sender<Msg>, ctx: egui::Context) -> Sender<()> {
 impl App {
     fn new(cc: &eframe::CreationContext<'_>) -> Self {
         let ctx = cc.egui_ctx.clone();
-        apply_style(&ctx);
+        install_fonts(&ctx);
         let logo = decode_png(include_bytes!("../../assets/icon.png"))
             .map(|(w, h, rgba)| ctx.load_texture("ah-logo", egui::ColorImage::from_rgba_unmultiplied([w, h], &rgba), Default::default()));
         let (tx, rx) = mpsc::channel();
@@ -187,6 +190,8 @@ impl App {
             host: HostInfo::default(),
             tools_info: None,
             checks: None,
+            appearance: appearance::load(),
+            applied_style: None,
             checking_setup: false,
             setup_hidden: false,
             log: vec![],
@@ -465,7 +470,18 @@ impl App {
             if let Some(l) = &self.logo {
                 ui.add(egui::Image::new((l.id(), egui::vec2(26.0, 26.0))));
             }
-            ui.label(RichText::new("AfricaHackOn").strong().size(16.0).color(ACCENT));
+            // gradient brand strip along the bottom edge of the bar
+            let bar = ui.clip_rect();
+            gradient_h(
+                ui.painter(),
+                egui::Rect::from_min_max(egui::pos2(bar.left(), bar.bottom() - 3.0), bar.right_bottom()),
+                pal().accent,
+                pal().accent2,
+            );
+            ui.add_space(2.0);
+            ui.label(RichText::new("Africa").family(bold()).size(fs(17.0)).color(pal().text));
+            ui.add_space(-ui.spacing().item_spacing.x);
+            ui.label(RichText::new("HackOn").family(bold()).size(fs(17.0)).color(pal().accent));
             ui.add_space(18.0);
 
             let n_dev = self.instances.len();
@@ -497,18 +513,20 @@ impl App {
                 if primary_button(ui, "+ New device").clicked() {
                     self.open_wizard();
                 }
-                ui.add_space(10.0);
+                ui.add_space(4.0);
+                self.theme_toggle(ui);
+                ui.add_space(6.0);
                 let h = &self.host;
                 if h.total_mb > 0 {
                     let used = 1.0 - h.avail_mb as f32 / h.total_mb as f32;
-                    ui.add(egui::ProgressBar::new(used).desired_width(70.0).desired_height(6.0).fill(if used > 0.85 { WARN } else { ACCENT }))
+                    ui.add(egui::ProgressBar::new(used).desired_width(70.0).desired_height(6.0).fill(if used > 0.85 { pal().warn } else { pal().accent }))
                         .on_hover_text(format!("{} of {} RAM in use", fmt_mb(h.total_mb - h.avail_mb), fmt_mb(h.total_mb)));
-                    ui.label(RichText::new(format!("RAM {} free", fmt_mb(h.avail_mb))).small().color(MUTED));
+                    ui.label(RichText::new(format!("RAM {} free", fmt_mb(h.avail_mb))).small().color(pal().muted));
                     ui.add_space(8.0);
                 }
-                ui.label(RichText::new(format!("{} · {} cores", h.accel, h.cores)).small().color(MUTED))
+                ui.label(RichText::new(format!("{} · {} cores", h.accel, h.cores)).small().color(pal().muted))
                     .on_hover_text("Hardware acceleration. KVM (Linux) or WHPX (Windows) makes Android run at near-native speed.");
-                status_dot(ui, if h.accel_ok { OK } else { WARN });
+                status_dot(ui, if h.accel_ok { pal().ok } else { pal().warn });
             });
         });
     }
@@ -517,11 +535,11 @@ impl App {
         ui.horizontal_centered(|ui| {
             let last = self.log.last().cloned().unwrap_or_default();
             let col = if last.starts_with("error") {
-                ERR
+                pal().err
             } else if last.starts_with("warning") {
-                WARN
+                pal().warn
             } else {
-                MUTED
+                pal().muted
             };
             let label = if self.show_log { "Hide log" } else { "Log" };
             if ui.small_button(label).clicked() {
@@ -541,7 +559,7 @@ impl App {
 
     fn log_panel(&mut self, ui: &mut egui::Ui) {
         ui.horizontal(|ui| {
-            ui.label(RichText::new("Log").strong());
+            ui.label(RichText::new("Log").strong().family(bold()));
             if ui.small_button("Copy").clicked() {
                 ui.ctx().copy_text(self.log.join("\n"));
             }
@@ -552,11 +570,11 @@ impl App {
         egui::ScrollArea::vertical().stick_to_bottom(true).auto_shrink([false, false]).show(ui, |ui| {
             for l in &self.log {
                 let col = if l.starts_with("error") {
-                    ERR
+                    pal().err
                 } else if l.starts_with("warning") {
-                    WARN
+                    pal().warn
                 } else {
-                    Color32::GRAY
+                    pal().muted
                 };
                 ui.label(RichText::new(l).small().monospace().color(col));
             }
@@ -628,9 +646,10 @@ fn is_apk(p: &Path) -> bool {
 
 impl eframe::App for App {
     fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
+        let ctx = ui.ctx().clone();
+        self.sync_appearance(&ctx);
         self.poll();
         self.sync_vnc();
-        let ctx = ui.ctx().clone();
 
         // drag & drop APKs anywhere on the window
         let dropped: Vec<PathBuf> =
@@ -646,19 +665,19 @@ impl eframe::App for App {
         }
 
         egui::Panel::top("topbar")
-            .exact_size(48.0)
+            .exact_size(52.0)
             .resizable(false)
-            .frame(egui::Frame::new().fill(NAV_BG).inner_margin(egui::Margin::symmetric(14, 0)))
+            .frame(egui::Frame::new().fill(pal().nav_bg).inner_margin(egui::Margin::symmetric(14, 0)))
             .show(ui, |ui| self.top_bar(ui));
         egui::Panel::bottom("status")
             .exact_size(28.0)
             .resizable(false)
-            .frame(egui::Frame::new().fill(NAV_BG).inner_margin(egui::Margin::symmetric(10, 2)))
+            .frame(egui::Frame::new().fill(pal().nav_bg).inner_margin(egui::Margin::symmetric(10, 2)))
             .show(ui, |ui| self.status_bar(ui));
         if self.show_log {
             egui::Panel::bottom("log").default_size(180.0).resizable(true).show(ui, |ui| self.log_panel(ui));
         }
-        egui::CentralPanel::default().frame(egui::Frame::new().fill(PAGE_BG).inner_margin(egui::Margin::same(0))).show(ui, |ui| {
+        egui::CentralPanel::default().frame(egui::Frame::new().fill(pal().page_bg).inner_margin(egui::Margin::same(0))).show(ui, |ui| {
             match self.page.clone() {
                 Page::Devices => self.devices_page(ui),
                 Page::Device(n) => self.device_page(ui, &n),

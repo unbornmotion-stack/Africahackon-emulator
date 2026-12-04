@@ -12,7 +12,7 @@ impl App {
             page_header(ui, "Android images", "Download an Android version once; every device you create with it shares the same image.");
             let used: u64 = IMAGES.iter().map(qemu::image_bytes_on_disk).sum();
             ui.horizontal(|ui| {
-                ui.label(RichText::new(format!("Using {} in", fmt_bytes(used))).color(MUTED));
+                ui.label(RichText::new(format!("Using {} in", fmt_bytes(used))).color(pal().muted));
                 let dir = qemu::images_dir();
                 if ui.link(dir.to_string_lossy()).clicked() {
                     let _ = std::fs::create_dir_all(&dir);
@@ -30,7 +30,7 @@ impl App {
                 ui.label(
                     RichText::new("Classroom tip: download each image once, then share the .iso from the folder above; others import it here.")
                         .small()
-                        .color(MUTED),
+                        .color(pal().muted),
                 );
             });
             ui.add_space(8.0);
@@ -40,7 +40,7 @@ impl App {
                     ui.add_space(6.0);
                 }
                 ui.add_space(10.0);
-                ui.label(RichText::new("About these images").strong());
+                ui.label(RichText::new("About these images").strong().family(bold()));
                 ui.label(
                     RichText::new(
                         "Android-x86 and BlissOS are open-source x86 builds of Android, downloaded from their official \
@@ -48,7 +48,7 @@ impl App {
                          \"Tested\" images are checked by AfricaHackOn for boot, ADB, APK install, root, proxy CA and ARM apps.",
                     )
                     .small()
-                    .color(MUTED),
+                    .color(pal().muted),
                 );
             });
         });
@@ -57,37 +57,39 @@ impl App {
     fn image_card(&mut self, ui: &mut egui::Ui, img: &'static catalog::Image) {
         let ready = qemu::image_ready(img);
         let users = self.instances.iter().filter(|c| c.catalog_image().map(|i| i.id) == Some(img.id)).count();
-        egui::Frame::new().fill(CARD_BG).corner_radius(10).inner_margin(egui::Margin::same(14)).show(ui, |ui| {
+        surface().show(ui, |ui| {
             ui.set_width(ui.available_width());
             ui.horizontal(|ui| {
+                version_tile(ui, img.version, if img.listed { img.api } else { 0 }, 52.0);
+                ui.add_space(6.0);
                 ui.vertical(|ui| {
                     ui.horizontal(|ui| {
-                        ui.label(RichText::new(img.title).size(17.0).strong());
-                        ui.label(RichText::new(format!("API {}", img.api)).color(MUTED));
+                        ui.label(RichText::new(img.title).size(fs(18.0)).family(bold()));
+                        ui.label(RichText::new(format!("API {}", img.api)).color(pal().muted));
                         match img.stability {
-                            Stability::Tested => badge(ui, "Tested", OK),
-                            Stability::Experimental => badge(ui, "Experimental", WARN),
+                            Stability::Tested => badge(ui, "Tested", pal().ok),
+                            Stability::Experimental => badge(ui, "Experimental", pal().warn),
                         }
                         if !img.listed {
-                            badge(ui, "Retired", MUTED);
+                            badge(ui, "Retired", pal().muted);
                         }
                         if img.arm_builtin {
-                            badge(ui, "ARM + ARM64 apps", MUTED);
+                            badge(ui, "ARM + ARM64 apps", pal().info);
                         } else if img.houdini.is_some() {
-                            badge(ui, "ARM apps", MUTED);
+                            badge(ui, "ARM apps", pal().info);
                         }
                         if img.gpu_recommended {
-                            badge(ui, "GPU recommended", MUTED);
+                            badge(ui, "GPU recommended", pal().violet);
                         }
                     });
                     ui.label(
                         RichText::new(format!("{} · {} · needs {} RAM", img.build, fmt_bytes(img.bytes), fmt_mb(img.min_ram_mb as u64)))
                             .small()
-                            .color(MUTED),
+                            .color(pal().muted),
                     );
                     ui.add(egui::Label::new(RichText::new(img.summary).small()).wrap());
                     if users > 0 {
-                        ui.label(RichText::new(format!("Used by {users} device(s)")).small().color(MUTED));
+                        ui.label(RichText::new(format!("Used by {users} device(s)")).small().color(pal().muted));
                     }
                 });
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
@@ -107,7 +109,7 @@ impl App {
                         {
                             self.confirm = Some(("image".into(), img.id.into(), img.title.into()));
                         }
-                        ui.label(RichText::new("✔ Downloaded").color(OK));
+                        ui.label(RichText::new("✔ Downloaded").color(pal().ok));
                     } else {
                         let partial = qemu::image_bytes_on_disk(img);
                         let label = if partial > 0 { "Resume download" } else { "Download" };
@@ -115,7 +117,7 @@ impl App {
                             self.download_image(img);
                         }
                         if partial > 0 {
-                            ui.label(RichText::new(format!("{} of {} downloaded", fmt_bytes(partial), fmt_bytes(img.bytes))).small().color(MUTED));
+                            ui.label(RichText::new(format!("{} of {} downloaded", fmt_bytes(partial), fmt_bytes(img.bytes))).small().color(pal().muted));
                             if ui.button("Discard").on_hover_text("Delete the partly downloaded file").clicked() {
                                 self.confirm = Some(("dlcancel".into(), img.id.into(), img.title.into()));
                             }

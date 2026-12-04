@@ -12,6 +12,11 @@ built for laptops where Genymotion or Android Studio are too heavy.<br>
 <a href="https://github.com/unbornmotion-stack/africahackon-emulator/releases/latest"><b>⬇ Download the latest release</b></a>
 </p>
 
+<p align="center">
+<img src="docs/screenshots/images-dark.png" width="49%" alt="Android images, dark mode">
+<img src="docs/screenshots/devices-light.png" width="49%" alt="Devices, light mode">
+</p>
+
 ---
 
 ## Install
@@ -70,7 +75,7 @@ An orange dot with **TCG (no KVM)** means Android will be slow; open **Settings 
 ### Create and open your first phone
 1. Click **+ New device** (top right).
 2. **Android version**: pick the one marked *Recommended* (Android 11 on laptops with 8 GB+ RAM and KVM,
-   otherwise Android 7.1). It is downloaded once (0.9-2.2 GB, with progress, speed and time left;
+   otherwise Android 10). It is downloaded once (0.75-2.2 GB, with progress, speed and time left;
    *Pause* or *Cancel* at any time, downloads resume where they stopped).
 3. **Device**: pick a phone model (e.g. *AfricaHackOn Learner Phone*). **Hardware & options**: keep the suggested tier.
 4. Click **Create device** (or **Download … & create** the first time). The phone starts and its screen appears in the app; the first boot takes about a minute
@@ -105,18 +110,19 @@ africahackon doctor --fix    # fix KVM access / load KVM automatically
 ### Requirements
 | | Minimum | Comfortable |
 |---|---|---|
-| RAM | 4 GB (Light tier, Android 7.1) | 8 GB+ |
+| RAM | 4 GB (Light tier, Android 10) | 8 GB+ |
 | Disk | 2 GB free + 0.9-2.2 GB per Android version | 10 GB |
 | CPU | 64-bit with VT-x / AMD-V enabled in BIOS | 4+ cores |
 
 ## What you get
 - **Devices like Genymotion**: pick an Android version, a phone or tablet model and a hardware tier in a 3-step wizard.
-- **Android versions**: 7.1 (Android-x86) and 11, 13 (BlissOS), all tested. Each is downloaded once and shared by all devices.
+- **Android versions**: 10 (Android-x86), 11, 12 and 13 (BlissOS), all tested. Each is downloaded once and shared by all devices.
 - **Fast downloads**: the fastest mirrors are picked automatically and each image comes down over 6 connections, resumes if interrupted, and is checked against its official MD5. In a classroom, download once and share the `.iso`: others use *Import image file...* (no internet needed).
 - **17 device models**: Tecno Spark 10, Infinix Hot 30, Nokia G21, Samsung Galaxy A14/S10/S23, Redmi Note 12, Pixel 3a/5/7/8 Pro, Nexus 5X, tablets and more, or any custom size.
 - **Hardware tiers**: Light (1.5 GB), Standard (2 GB), Performance (4 GB), Maximum (8 GB). The app suggests the best fit for your laptop.
 - **APKs**: drag & drop onto the screen, or queue them for first boot. Launch, uninstall, or pull an installed APK back for static analysis.
-- **ARM apps** on Android 7.1 through Intel Houdini (downloaded on demand); built in (ARM and ARM64) on Android 11/13.
+- **ARM apps**: built in (ARM and ARM64) on Android 11, 12 and 13. Android 10 runs x86 and universal APKs.
+- **Light and dark mode** and three **text sizes** (Normal, Large, Extra large): the ☀/🌙 button in the top bar, or *Settings & help → Appearance*. Clear Lato type, and every text colour meets WCAG AA contrast in both themes.
 - **Traffic analysis**: one click sets the proxy to your Burp/mitmproxy and installs its CA as a *system* CA, re-applied at every boot.
 - **Rooted** devices, `adb` on localhost (Frida, objection and drozer work as usual), snapshots, clones, screenshots and screen recording.
 - **Small**: one ~10 MB app; each new device starts at about 1 MB on disk.
@@ -138,12 +144,12 @@ Then start the VM (a full start, not a saved state):
   nested virtualization on (it works more reliably in VMware and Hyper-V); if the top bar still says
   **TCG (WHPX off)**, AfricaHackOn runs in software mode.
 
-Software mode works everywhere but is slower: use Android 7.1 (ready in about 2-3 minutes; Android 11/13 are too
+Software mode works everywhere but is slower: use Android 10 (the lightest; Android 11-13 are too
 heavy), one device at a time, and give the VM 4+ CPU cores and 4 GB+ RAM. Downloads are not affected (they depend
 on the network). Testing the Windows version is best done on a real Windows laptop.
 
 ## Learning workflow
-1. **New device** → Android 11 (or 7.1 on a 4 GB laptop) → Learner Phone → Standard → *Create*.
+1. **New device** → Android 11 (or 10 on a 4 GB laptop) → Learner Phone → Standard → *Create*.
 2. Drag your target `.apk` onto the device screen.
 3. Start Burp on `127.0.0.1:8080`. In the device's **🔒 Proxy & CA** tool, click *Apply* (proxy `10.0.2.2:8080`), then *Install as system CA*.
 4. Static analysis: **Apps → Pull APK** saves the APK to `Documents/AfricaHackOn/apks/` for jadx, apktool or MobSF.
@@ -155,8 +161,8 @@ on the network). Testing the Windows version is best done on a real Windows lapt
 africahackon images                       # Android versions you can download
 africahackon profiles                     # device models
 africahackon get-android --image bliss-14
-africahackon import-image android-x86_64-7.1-r5.iso   # from a USB stick, no download
-africahackon start --name lab1 --image android-x86-7.1 --profile pixel-5 --wait
+africahackon import-image Bliss-v14.10.3-x86_64-OFFICIAL-foss-20241012.iso   # from a USB stick, no download
+africahackon start --name lab1 --image android-10 --profile pixel-5 --wait
 africahackon install app.apk --name lab1  # installs now, or queues if the device is off
 africahackon apps | pull <pkg> | arm | proxy 10.0.2.2:8080 | install-ca burp.der
 africahackon snapshot create clean | snapshot apply clean | clone | list | stop
@@ -176,8 +182,9 @@ Pushing a tag `vX.Y.Z` builds both installers on GitHub Actions and publishes a 
 
 ## Known limits
 - Android 11/13 (BlissOS) need more RAM (3-4 GB for the device); GPU graphics (virgl) is Linux-only.
-- On Android 7.1, arm64-only APKs do not run (Houdini translates 32-bit ARM only); use Android 11 for those.
-- Android 8.1 and 9.0 are retired (devices made with them keep working). There is no Android 10: no official x86 PC build of it exists.
+- ARM-only APKs do not run on Android 10; use Android 11, 12 or 13 for those.
+- Android 10 is a community build: Android-x86 never released 10 officially, so it comes from the project's `q-x86` source branch built by Deboniet ([archive.org](https://archive.org/details/androidx86-10-isos)), checked against its published MD5.
+- Android 7.1, 8.1 and 9.0 are retired (devices made with them keep working).
 - No Google Play: install apps from APK files.
 
 ## License

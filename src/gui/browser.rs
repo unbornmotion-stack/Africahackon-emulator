@@ -2,7 +2,8 @@
 
 use super::{App, Page};
 use crate::platform;
-use eframe::egui::{self, Color32, RichText};
+use super::widgets::pal;
+use eframe::egui::{self, RichText};
 use std::path::{Path, PathBuf};
 
 #[derive(Clone)]
@@ -107,7 +108,7 @@ impl App {
                 }
                 for (name, is_dir) in &b.entries {
                     let label = if *is_dir { format!("📁  {name}") } else { format!("📄  {name}") };
-                    let resp = ui.selectable_label(false, RichText::new(label).color(if *is_dir { Color32::LIGHT_BLUE } else { Color32::WHITE }));
+                    let resp = ui.selectable_label(false, RichText::new(label).color(if *is_dir { pal().link } else { pal().text }));
                     if resp.clicked() {
                         let p = b.dir.join(name);
                         if *is_dir {

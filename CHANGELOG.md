@@ -1,5 +1,21 @@
 # Changelog
 
+## 1.4.0
+- Light and dark mode: ☀/🌙 switch in the top bar, or *Settings & help → Appearance*
+  (Same as system / Dark / Light). Saved between runs.
+- Larger, easier-to-read text everywhere, plus a **Text size** setting (Normal, Large, Extra large).
+- New look: bundled Lato font (regular + semibold) instead of the thin default, a richer dark
+  palette and a clean light one, soft card shadows, a red-to-orange brand strip, coloured tiles for
+  each Android version, colour-coded badges (tested / ARM / GPU) and bolder headings. All text
+  colours checked against WCAG AA contrast (4.5:1) in both themes.
+- Android versions are now **10, 11, 12 and 13**:
+  - Android 10 (new, the lightest: runs in 2 GB, boots in about 20 s with KVM). Community build of
+    Android-x86's q-x86 branch (Android-x86 never released 10 officially), verified by MD5. Rooted,
+    adb, system CA, proxy, APK install/pull tested. Runs x86 and universal APKs (no ARM translation).
+  - Android 12 (new): BlissOS 15.9.2 (Android 12L), ARM and ARM64 built in.
+  - Android 7.1 retired (devices made with it keep working).
+- The setup check and wizard recommend Android 10 on slow or low-RAM computers and in software mode.
+
 ## 1.3.1
 - Fixed: the 1.3.0 Linux package only ran on fully updated Kali (it needed glibc 2.43) and failed to
   start on Debian 12, Ubuntu 22.04/24.04 and older Kali. Linux packages are now always built on an

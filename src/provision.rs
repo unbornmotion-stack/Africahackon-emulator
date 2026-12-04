@@ -5,7 +5,7 @@ use crate::{adb, platform, qemu};
 use std::path::PathBuf;
 use std::time::Duration;
 
-/// Google apps that Android-x86 7.1-9 ship and that, without KVM, keep the CPU and
+/// Google apps that Android-x86 7.1-9 ship (Android 10 has none) and that, without KVM, keep the CPU and
 /// RAM busy (Play services recompiles itself in a loop). Paused in software mode,
 /// switched back on once the computer has KVM.
 const HEAVY_GOOGLE_APPS: &[&str] = &[

@@ -39,19 +39,19 @@ impl App {
         let running = self.is_running(name);
 
         // header
-        egui::Panel::top("dev_header").frame(egui::Frame::new().fill(NAV_BG).inner_margin(egui::Margin::symmetric(14, 8))).show(ui, |ui| {
+        egui::Panel::top("dev_header").frame(egui::Frame::new().fill(pal().nav_bg).inner_margin(egui::Margin::symmetric(14, 8))).show(ui, |ui| {
             ui.horizontal(|ui| {
                 if ui.button("‹ Devices").clicked() {
                     self.page = Page::Devices;
                 }
                 ui.separator();
-                status_dot(ui, if running { OK } else { Color32::from_gray(90) });
-                ui.label(RichText::new(&c.name).strong().size(16.0));
+                status_dot(ui, if running { pal().ok } else { pal().dot_off });
+                ui.label(RichText::new(&c.name).strong().family(bold()).size(fs(16.0)));
                 let os = c.catalog_image().map(|i| i.title).unwrap_or("Own image");
-                ui.label(RichText::new(format!("{os} · {} · {}", c.model, c.resolution)).color(MUTED));
+                ui.label(RichText::new(format!("{os} · {} · {}", c.model, c.resolution)).color(pal().muted));
                 if self.busy.contains(name) {
                     ui.spinner();
-                    ui.label(RichText::new("setting up...").small().color(MUTED));
+                    ui.label(RichText::new("setting up...").small().color(pal().muted));
                 }
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                     if running {
@@ -74,7 +74,7 @@ impl App {
             egui::Panel::right("dev_drawer")
                 .default_size(330.0)
                 .size_range(280.0..=480.0)
-                .frame(egui::Frame::new().fill(NAV_BG).inner_margin(egui::Margin::same(12)))
+                .frame(egui::Frame::new().fill(pal().nav_bg).inner_margin(egui::Margin::same(12)))
                 .show(ui, |ui| {
                     egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| self.tool_panel(ui, tool, &c, running));
                 });
@@ -82,7 +82,7 @@ impl App {
         egui::Panel::right("dev_toolbar")
             .exact_size(58.0)
             .resizable(false)
-            .frame(egui::Frame::new().fill(Color32::from_rgb(0x19, 0x1B, 0x1F)).inner_margin(egui::Margin::symmetric(8, 10)))
+            .frame(egui::Frame::new().fill(pal().toolbar_bg).inner_margin(egui::Margin::symmetric(8, 10)))
             .show(ui, |ui| self.toolbar(ui, &c, running));
 
         egui::CentralPanel::default().frame(egui::Frame::new().fill(SCREEN_BG)).show(ui, |ui| {
@@ -92,13 +92,13 @@ impl App {
                 ui.centered_and_justified(|ui| {
                     ui.vertical_centered(|ui| {
                         ui.add_space(ui.available_height() / 2.0 - 60.0);
-                        ui.label(RichText::new("Device is off").size(18.0).color(MUTED));
+                        ui.label(RichText::new("Device is off").size(fs(18.0)).color(pal().muted));
                         ui.add_space(8.0);
                         if primary_button(ui, "▶  Start").clicked() {
                             self.start_device(c.clone());
                         }
                         if !c.pending_apks.is_empty() {
-                            ui.label(RichText::new(format!("{} APK(s) will be installed at next boot", c.pending_apks.len())).small().color(MUTED));
+                            ui.label(RichText::new(format!("{} APK(s) will be installed at next boot", c.pending_apks.len())).small().color(pal().muted));
                         }
                     });
                 });
@@ -194,7 +194,7 @@ impl App {
         };
         if !connected || self.tex.is_none() {
             ui.centered_and_justified(|ui| {
-                ui.label(RichText::new(if status.is_empty() { "Starting display...".into() } else { status }).color(MUTED));
+                ui.label(RichText::new(if status.is_empty() { "Starting display...".into() } else { status }).color(pal().muted));
             });
             return;
         }
@@ -320,7 +320,7 @@ impl App {
             Tool::Info => "Device info",
         };
         ui.horizontal(|ui| {
-            ui.label(RichText::new(title).size(17.0).strong());
+            ui.label(RichText::new(title).size(fs(17.0)).strong().family(bold()));
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                 if ui.small_button("✖").on_hover_text("Close panel").clicked() {
                     self.tool = None;
@@ -329,7 +329,7 @@ impl App {
         });
         ui.separator();
         if !running && !matches!(tool, Tool::Apps | Tool::Info) {
-            ui.label(RichText::new("Start the device to use this tool.").color(MUTED));
+            ui.label(RichText::new("Start the device to use this tool.").color(pal().muted));
             return;
         }
         match tool {
@@ -358,25 +358,25 @@ impl App {
                 "Device is off: APKs are queued and installed at next boot."
             })
             .small()
-            .color(MUTED),
+            .color(pal().muted),
         );
         ui.add_space(6.0);
 
         // ARM translation
         let has_houdini = c.catalog_image().is_some_and(|i| i.houdini.is_some());
         ui.horizontal(|ui| {
-            ui.label(RichText::new("ARM apps").strong());
+            ui.label(RichText::new("ARM apps").strong().family(bold()));
             let builtin = c.catalog_image().is_some_and(|i| i.arm_builtin);
             match (running, self.arm.get(&c.name).copied(), has_houdini) {
                 _ if builtin => {
-                    badge(ui, "built in", OK);
-                    ui.label(RichText::new("armeabi-v7a and arm64-v8a").small().color(MUTED));
+                    badge(ui, "built in", pal().ok);
+                    ui.label(RichText::new("armeabi-v7a and arm64-v8a").small().color(pal().muted));
                 }
                 (_, _, false) => {
-                    ui.label(RichText::new("not available for this Android version").small().color(MUTED));
+                    ui.label(RichText::new("not available for this Android version").small().color(pal().muted));
                 }
                 (true, Some(true), _) => {
-                    badge(ui, "enabled", OK);
+                    badge(ui, "enabled", pal().ok);
                 }
                 (true, _, _) => {
                     if ui.button("Enable").on_hover_text("Downloads Intel Houdini once, so ARM-only apps can run").clicked() {
@@ -397,28 +397,28 @@ impl App {
                     }
                 }
                 (false, _, _) => {
-                    ui.label(RichText::new(if c.arm_bridge { "on (applied at boot)" } else { "off" }).small().color(MUTED));
+                    ui.label(RichText::new(if c.arm_bridge { "on (applied at boot)" } else { "off" }).small().color(pal().muted));
                 }
             }
         });
 
         if !c.pending_apks.is_empty() {
             ui.add_space(6.0);
-            ui.label(RichText::new(format!("Queued for next boot ({})", c.pending_apks.len())).strong());
+            ui.label(RichText::new(format!("Queued for next boot ({})", c.pending_apks.len())).strong().family(bold()));
             for p in &c.pending_apks {
-                ui.label(RichText::new(Path::new(p).file_name().unwrap_or_default().to_string_lossy()).small().color(MUTED));
+                ui.label(RichText::new(Path::new(p).file_name().unwrap_or_default().to_string_lossy()).small().color(pal().muted));
             }
         }
 
         if running {
             ui.add_space(8.0);
             let pkgs = self.packages.get(&c.name).cloned().unwrap_or_default();
-            ui.label(RichText::new(format!("Installed apps ({})", pkgs.len())).strong());
+            ui.label(RichText::new(format!("Installed apps ({})", pkgs.len())).strong().family(bold()));
             if pkgs.is_empty() {
-                ui.label(RichText::new("No user apps installed yet.").small().color(MUTED));
+                ui.label(RichText::new("No user apps installed yet.").small().color(pal().muted));
             }
             for p in pkgs {
-                egui::Frame::new().fill(CARD_BG).corner_radius(6).inner_margin(egui::Margin::same(8)).show(ui, |ui| {
+                egui::Frame::new().fill(pal().card_bg).corner_radius(6).inner_margin(egui::Margin::same(8)).show(ui, |ui| {
                     ui.set_width(ui.available_width());
                     ui.label(RichText::new(&p).monospace().small());
                     ui.horizontal(|ui| {
@@ -434,7 +434,7 @@ impl App {
                             let p2 = p.clone();
                             self.adb_job(move |s| adb::pull_apk(&s, &p2));
                         }
-                        if ui.small_button(RichText::new("Uninstall").color(ERR)).clicked() {
+                        if ui.small_button(RichText::new("Uninstall").color(pal().err)).clicked() {
                             let (p2, name, serial) = (p.clone(), c.name.clone(), c.adb_serial());
                             let send = self.sender();
                             std::thread::spawn(move || {
@@ -449,7 +449,7 @@ impl App {
     }
 
     fn proxy_tool(&mut self, ui: &mut egui::Ui, c: &qemu::Config) {
-        ui.label(RichText::new("1. Send traffic to your proxy").strong());
+        ui.label(RichText::new("1. Send traffic to your proxy").strong().family(bold()));
         ui.horizontal(|ui| {
             ui.add(egui::TextEdit::singleline(&mut self.proxy).desired_width(150.0));
             if ui.button("Apply").clicked() {
@@ -460,10 +460,10 @@ impl App {
                 self.adb_job(|s| adb::shell(&s, "settings put global http_proxy :0").map(|_| "proxy cleared".into()));
             }
         });
-        ui.label(RichText::new("10.0.2.2 is your computer as seen from Android. In Burp, listen on 127.0.0.1:8080.").small().color(MUTED));
+        ui.label(RichText::new("10.0.2.2 is your computer as seen from Android. In Burp, listen on 127.0.0.1:8080.").small().color(pal().muted));
         ui.add_space(10.0);
 
-        ui.label(RichText::new("2. Trust the proxy's CA certificate").strong());
+        ui.label(RichText::new("2. Trust the proxy's CA certificate").strong().family(bold()));
         egui::ComboBox::from_id_salt("ca_src").selected_text(self.ca_source.clone()).width(200.0).show_ui(ui, |ui| {
             for o in ["Burp Suite", "mitmproxy", "Certificate file"] {
                 ui.selectable_value(&mut self.ca_source, o.to_string(), o);
@@ -472,7 +472,7 @@ impl App {
         match self.ca_source.as_str() {
             "Burp Suite" => {
                 ui.add(egui::DragValue::new(&mut self.burp_port).prefix("Burp listener port ").range(1..=65535));
-                ui.label(RichText::new("Burp must be running; the certificate is fetched from it.").small().color(MUTED));
+                ui.label(RichText::new("Burp must be running; the certificate is fetched from it.").small().color(pal().muted));
             }
             "Certificate file" => {
                 ui.horizontal(|ui| {
@@ -483,7 +483,7 @@ impl App {
                 });
             }
             _ => {
-                ui.label(RichText::new("Uses ~/.mitmproxy/mitmproxy-ca-cert.pem").small().color(MUTED));
+                ui.label(RichText::new("Uses ~/.mitmproxy/mitmproxy-ca-cert.pem").small().color(pal().muted));
             }
         }
         ui.checkbox(&mut self.ca_every_boot, "Re-install automatically at every boot");
@@ -508,18 +508,18 @@ impl App {
         }
         if qemu::ca_path(&c.name).exists() {
             ui.horizontal(|ui| {
-                badge(ui, "CA re-installed at boot", OK);
+                badge(ui, "CA re-installed at boot", pal().ok);
                 if ui.small_button("Forget").clicked() {
                     let _ = std::fs::remove_file(qemu::ca_path(&c.name));
                 }
             });
         }
         ui.add_space(10.0);
-        ui.label(RichText::new("Tip").strong());
+        ui.label(RichText::new("Tip").strong().family(bold()));
         ui.label(
             RichText::new("Apps with certificate pinning still refuse the proxy. Use Frida/objection over adb (127.0.0.1:{port}) to bypass pinning while learning.".replace("{port}", &c.adb_port.to_string()))
                 .small()
-                .color(MUTED),
+                .color(pal().muted),
         );
     }
 
@@ -567,8 +567,8 @@ impl App {
             }
         });
         ui.add_space(8.0);
-        ui.label(RichText::new("Airplane mode flag").strong());
-        ui.label(RichText::new("What apps see. The virtual Ethernet stays up - use Offline above to really cut the network.").small().color(MUTED));
+        ui.label(RichText::new("Airplane mode flag").strong().family(bold()));
+        ui.label(RichText::new("What apps see. The virtual Ethernet stays up - use Offline above to really cut the network.").small().color(pal().muted));
         ui.horizontal(|ui| {
             for (label, on) in [("On", 1), ("Off", 0)] {
                 if ui.button(label).clicked() {
@@ -599,13 +599,13 @@ impl App {
             let id = self.android_id.clone();
             self.adb_job(move |s| adb::shell(&s, &format!("settings put secure android_id {id}")).map(|_| format!("android_id = {id}")));
         }
-        ui.label(RichText::new("Useful for testing device-binding and licensing checks.").small().color(MUTED));
+        ui.label(RichText::new("Useful for testing device-binding and licensing checks.").small().color(pal().muted));
     }
 
     fn info_tool(&mut self, ui: &mut egui::Ui, c: &qemu::Config, running: bool) {
         egui::Grid::new("info").num_columns(2).spacing([10.0, 6.0]).show(ui, |ui| {
             let row = |ui: &mut egui::Ui, k: &str, v: String| {
-                ui.label(RichText::new(k).color(MUTED));
+                ui.label(RichText::new(k).color(pal().muted));
                 ui.label(RichText::new(v).monospace());
                 ui.end_row();
             };
@@ -629,7 +629,7 @@ impl App {
             ui.ctx().copy_text(format!("adb connect 127.0.0.1:{}", c.adb_port));
         }
         ui.add_space(8.0);
-        ui.label(RichText::new("Graphics").strong());
+        ui.label(RichText::new("Graphics").strong().family(bold()));
         ui.add_enabled_ui(!running, |ui| {
             ui.horizontal(|ui| {
                 let mut gpu = c.gpu();
@@ -648,11 +648,11 @@ impl App {
             });
         });
         if running {
-            ui.label(RichText::new("Stop the device to change graphics.").small().color(MUTED));
+            ui.label(RichText::new("Stop the device to change graphics.").small().color(pal().muted));
         }
         if running {
             ui.add_space(8.0);
-            ui.label(RichText::new("Disk activity").strong());
+            ui.label(RichText::new("Disk activity").strong().family(bold()));
             if let Some((r, w)) = qemu::io_counters(&c.name) {
                 let now = Instant::now();
                 match self.io_last {

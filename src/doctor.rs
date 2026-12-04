@@ -80,7 +80,7 @@ fn accel_check() -> Check {
         return ok(T, "KVM - Android runs at full speed".into());
     }
     let vm = platform::virtual_machine();
-    let slow = "Without it Android still runs, in software emulation (much slower; use Android 7.1).".to_string();
+    let slow = "Without it Android still runs, in software emulation (much slower; use Android 10).".to_string();
     if std::path::Path::new("/dev/kvm").exists() {
         return Check {
             title: T,
@@ -158,11 +158,11 @@ fn disk_check() -> Check {
 fn ram_check() -> Check {
     const T: &str = "Memory (RAM)";
     match platform::host_mem_mb() {
-        Some((total, _)) if total >= 7000 => ok(T, format!("{:.0} GB - Android 7.1, 11 and 13 all fit", total as f64 / 1024.0)),
+        Some((total, _)) if total >= 7000 => ok(T, format!("{:.0} GB - Android 10, 11, 12 and 13 all fit", total as f64 / 1024.0)),
         Some((total, _)) if total >= 3500 => Check {
             title: T,
             level: Level::Ok,
-            status: format!("{:.0} GB - use Android 7.1 (Android 11/13 need 8 GB+)", total as f64 / 1024.0),
+            status: format!("{:.0} GB - use Android 10 (Android 11-13 need 8 GB+ to run smoothly)", total as f64 / 1024.0),
             advice: vec![],
             fix: None,
         },
@@ -170,7 +170,7 @@ fn ram_check() -> Check {
             title: T,
             level: Level::Warn,
             status: format!("{:.1} GB - very tight", total as f64 / 1024.0),
-            advice: vec!["Use Android 7.1 with the Light tier and close other programs while a phone runs.".into()],
+            advice: vec!["Use Android 10 with the Light tier and close other programs while a phone runs.".into()],
             fix: None,
         },
         None => ok(T, "unknown".into()),

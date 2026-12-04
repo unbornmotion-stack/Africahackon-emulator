@@ -32,13 +32,13 @@ impl App {
                 .collect();
 
             // column header
-            let cols = [220.0, 150.0, 190.0, 110.0, 110.0];
+            let cols = [210.0, 200.0, 170.0, 110.0, 110.0];
             ui.horizontal(|ui| {
                 ui.add_space(36.0);
                 for (t, w) in ["NAME", "ANDROID", "DEVICE", "HARDWARE", "ADB"].iter().zip(cols) {
                     ui.allocate_ui_with_layout(egui::vec2(w, 18.0), egui::Layout::left_to_right(egui::Align::Center), |ui| {
                         ui.set_min_width(w);
-                        ui.label(RichText::new(*t).small().strong().color(MUTED));
+                        ui.label(RichText::new(*t).small().strong().family(bold()).color(pal().muted));
                     });
                 }
             });
@@ -49,15 +49,15 @@ impl App {
                 let pending: Vec<(String, String)> =
                     self.pending.iter().filter(|(n, _)| !self.instances.iter().any(|c| &c.name == *n)).map(|(a, b)| (a.clone(), b.clone())).collect();
                 for (name, img) in pending {
-                    egui::Frame::new().fill(CARD_BG).corner_radius(8).inner_margin(egui::Margin::symmetric(10, 8)).show(ui, |ui| {
+                    surface().inner_margin(egui::Margin::symmetric(12, 10)).show(ui, |ui| {
                         ui.set_width(ui.available_width());
                         ui.horizontal(|ui| {
                             ui.spinner();
-                            ui.label(RichText::new(&name).strong());
+                            ui.label(RichText::new(&name).strong().family(bold()));
                             let title = catalog::image(&img).map(|i| i.title).unwrap_or("Android");
                             match self.downloads.get(&img) {
                                 Some((a, b)) => {
-                                    ui.label(RichText::new(format!("Downloading {title}")).color(MUTED));
+                                    ui.label(RichText::new(format!("Downloading {title}")).color(pal().muted));
                                     ui.add(egui::ProgressBar::new(*a as f32 / (*b).max(1) as f32).desired_width(340.0).text(self.dl_label(&img)));
                                     if let Some(i) = catalog::image(&img) {
                                         if ui.button("⏸ Pause").on_hover_text("Stop now; the download continues from here next time").clicked() {
@@ -69,7 +69,7 @@ impl App {
                                     }
                                 }
                                 None => {
-                                    ui.label(RichText::new("Creating...").color(MUTED));
+                                    ui.label(RichText::new("Creating...").color(pal().muted));
                                 }
                             }
                         });
@@ -80,7 +80,7 @@ impl App {
                     self.device_row(ui, c, &cols);
                 }
                 if list.is_empty() && !q.is_empty() {
-                    ui.label(RichText::new("No device matches your search.").color(MUTED));
+                    ui.label(RichText::new("No device matches your search.").color(pal().muted));
                 }
             });
         });
@@ -89,9 +89,9 @@ impl App {
     fn empty_state(&mut self, ui: &mut egui::Ui) {
         ui.add_space(40.0);
         ui.vertical_centered(|ui| {
-            ui.label(RichText::new("📱").size(56.0));
-            ui.label(RichText::new("No devices yet").size(20.0).strong());
-            ui.label(RichText::new("Create a virtual Android phone to install and test apps.").color(MUTED));
+            ui.label(RichText::new("📱").size(fs(56.0)));
+            ui.label(RichText::new("No devices yet").size(fs(20.0)).strong().family(bold()));
+            ui.label(RichText::new("Create a virtual Android phone to install and test apps.").color(pal().muted));
             ui.add_space(12.0);
             if primary_button(ui, "+  Create my first device").clicked() {
                 self.open_wizard();
@@ -107,7 +107,7 @@ impl App {
                     fmt_mb(tier.memory_mb as u64)
                 ))
                 .small()
-                .color(MUTED),
+                .color(pal().muted),
             );
         });
     }
@@ -115,20 +115,20 @@ impl App {
     fn device_row(&mut self, ui: &mut egui::Ui, c: &qemu::Config, cols: &[f32; 5]) {
         let running = self.is_running(&c.name);
         let busy = self.busy.contains(&c.name);
-        let fill = if running { Color32::from_rgb(0x22, 0x2B, 0x25) } else { CARD_BG };
-        let resp = egui::Frame::new()
+        let fill = if running { pal().card_run } else { pal().card_bg };
+        let resp = surface()
             .fill(fill)
-            .corner_radius(8)
-            .inner_margin(egui::Margin::symmetric(10, 8))
+            .stroke(egui::Stroke::new(1.0, if running { pal().ok.gamma_multiply(0.5) } else { pal().border }))
+            .inner_margin(egui::Margin::symmetric(12, 10))
             .show(ui, |ui| {
                 ui.set_width(ui.available_width());
                 ui.horizontal(|ui| {
-                    status_dot(ui, if running { OK } else { Color32::from_gray(90) });
+                    status_dot(ui, if running { pal().ok } else { pal().dot_off });
                     ui.add_space(8.0);
                     // name
                     col(ui, cols[0], |ui| {
                         ui.horizontal(|ui| {
-                            ui.label(RichText::new(&c.name).strong());
+                            ui.label(RichText::new(&c.name).size(fs(16.0)).family(bold()));
                             if busy {
                                 ui.spinner();
                             }
@@ -138,39 +138,44 @@ impl App {
                         if !c.pending_apks.is_empty() {
                             extra.push_str(&format!(" · {} APK queued", c.pending_apks.len()));
                         }
-                        ui.label(RichText::new(extra).small().color(if running { OK } else { MUTED }));
+                        ui.label(RichText::new(extra).small().color(if running { pal().ok } else { pal().muted }));
                     });
                     // android
                     col(ui, cols[1], |ui| match c.catalog_image() {
                         Some(i) => {
-                            ui.label(i.title);
-                            ui.label(RichText::new(format!("API {}", i.api)).small().color(MUTED));
+                            ui.horizontal(|ui| {
+                                version_tile(ui, i.version, if i.listed { i.api } else { 0 }, 32.0);
+                                ui.vertical(|ui| {
+                                    ui.label(i.title);
+                                    ui.label(RichText::new(format!("API {}", i.api)).small().color(pal().muted));
+                                });
+                            });
                         }
                         None => {
                             ui.label("Own image");
-                            ui.label(RichText::new(c.base.clone().unwrap_or_default()).small().color(MUTED));
+                            ui.label(RichText::new(c.base.clone().unwrap_or_default()).small().color(pal().muted));
                         }
                     });
                     // device
                     col(ui, cols[2], |ui| {
                         ui.label(&c.model);
                         let dpi = c.guest_mode().map(|m| m.2).unwrap_or(0);
-                        ui.label(RichText::new(format!("{} · {} dpi", c.resolution, dpi)).small().color(MUTED));
+                        ui.label(RichText::new(format!("{} · {} dpi", c.resolution, dpi)).small().color(pal().muted));
                     });
                     // hardware
                     col(ui, cols[3], |ui| {
                         ui.label(fmt_mb(c.memory_mb as u64));
                         let g = if c.gpu() { "GPU" } else { "SW" };
-                        ui.label(RichText::new(format!("{} vCPU · {g}", c.cpus)).small().color(MUTED));
+                        ui.label(RichText::new(format!("{} vCPU · {g}", c.cpus)).small().color(pal().muted));
                     });
                     // adb
                     col(ui, cols[4], |ui| {
                         ui.label(RichText::new(format!(":{}", c.adb_port)).monospace());
-                        ui.label(RichText::new("127.0.0.1").small().color(MUTED));
+                        ui.label(RichText::new("127.0.0.1").small().color(pal().muted));
                     });
 
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                        ui.menu_button(RichText::new("☰").size(16.0), |ui| {
+                        ui.menu_button(RichText::new("☰").size(fs(16.0)), |ui| {
                             if ui.add_enabled(!running, egui::Button::new("Clone")).clicked() {
                                 let n = c.name.clone();
                                 self.job(move || qemu::clone_instance(&n));
@@ -186,7 +191,7 @@ impl App {
                                 ui.close();
                             }
                             ui.separator();
-                            if ui.add_enabled(!running, egui::Button::new(RichText::new("Delete").color(ERR))).clicked() {
+                            if ui.add_enabled(!running, egui::Button::new(RichText::new("Delete").color(pal().err))).clicked() {
                                 self.confirm = Some(("delete".into(), c.name.clone(), String::new()));
                                 ui.close();
                             }
@@ -222,9 +227,9 @@ impl App {
         let mut open = true;
         let mut action: Option<(&str, String)> = None;
         egui::Window::new(format!("Snapshots · {}", w.name)).open(&mut open).collapsible(false).default_width(420.0).show(ctx, |ui| {
-            ui.label(RichText::new("Save a clean state before an exercise, then roll back after it.").small().color(MUTED));
+            ui.label(RichText::new("Save a clean state before an exercise, then roll back after it.").small().color(pal().muted));
             if running {
-                ui.colored_label(WARN, "Stop the device to create, apply or delete snapshots.");
+                ui.colored_label(pal().warn, "Stop the device to create, apply or delete snapshots.");
             }
             ui.add_enabled_ui(!running, |ui| {
                 ui.horizontal(|ui| {
@@ -236,16 +241,16 @@ impl App {
                 ui.separator();
                 match &w.list {
                     Err(e) => {
-                        ui.colored_label(ERR, e);
+                        ui.colored_label(pal().err, e);
                     }
                     Ok(l) if l.is_empty() => {
-                        ui.label(RichText::new("No snapshots yet.").color(MUTED));
+                        ui.label(RichText::new("No snapshots yet.").color(pal().muted));
                     }
                     Ok(l) => {
                         egui::Grid::new("snaps").striped(true).num_columns(4).show(ui, |ui| {
                             for s in l {
-                                ui.label(RichText::new(&s.tag).strong());
-                                ui.label(RichText::new(&s.date).small().color(MUTED));
+                                ui.label(RichText::new(&s.tag).strong().family(bold()));
+                                ui.label(RichText::new(&s.date).small().color(pal().muted));
                                 if ui.button("Restore").clicked() {
                                     action = Some(("apply", s.tag.clone()));
                                 }
@@ -295,7 +300,7 @@ impl App {
         let mut done = false;
         egui::Modal::new(egui::Id::unique("confirm")).show(ctx, |ui| {
             ui.set_width(360.0);
-            ui.label(RichText::new("Are you sure?").strong().size(16.0));
+            ui.label(RichText::new("Are you sure?").strong().family(bold()).size(fs(16.0)));
             ui.add_space(4.0);
             ui.label(text);
             ui.add_space(10.0);
@@ -305,7 +310,7 @@ impl App {
                     "dlcancel" => ("Delete", "Keep it"),
                     _ => ("Confirm", "Cancel"),
                 };
-                if ui.add(egui::Button::new(RichText::new(yes).color(Color32::WHITE)).fill(ERR.linear_multiply(0.8))).clicked() {
+                if ui.add(egui::Button::new(RichText::new(yes).color(Color32::WHITE)).fill(pal().err.linear_multiply(0.8))).clicked() {
                     let msg = match kind.as_str() {
                         "dlcancel" => catalog::image(&name).ok_or("unknown image".to_string()).map(|i| {
                             qemu::stop_download(i, true);

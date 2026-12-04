@@ -27,26 +27,25 @@ impl App {
         let Some(checks) = self.checks.clone() else {
             ui.horizontal(|ui| {
                 ui.spinner();
-                ui.label(RichText::new("Checking this computer...").color(MUTED));
+                ui.label(RichText::new("Checking this computer...").color(pal().muted));
             });
             return;
         };
         let worst = checks.iter().map(|c| c.level).max_by_key(|l| *l as u8).unwrap_or(Level::Ok);
-        egui::Frame::new()
-            .fill(CARD_BG)
-            .stroke(egui::Stroke::new(1.0, if worst == Level::Fail { ERR } else if worst == Level::Warn { WARN } else { OK }))
+        surface()
+            .stroke(egui::Stroke::new(1.0, if worst == Level::Fail { pal().err } else if worst == Level::Warn { pal().warn } else { pal().ok }))
             .corner_radius(10)
             .inner_margin(egui::Margin::same(14))
             .show(ui, |ui| {
                 ui.set_width(ui.available_width());
                 ui.horizontal(|ui| {
                     let (title, c) = match worst {
-                        Level::Ok => ("Setup check: everything is ready", OK),
-                        Level::Warn => ("Setup check: works, but can be faster or smoother", WARN),
-                        Level::Fail => ("Setup check: fix this before creating a phone", ERR),
+                        Level::Ok => ("Setup check: everything is ready", pal().ok),
+                        Level::Warn => ("Setup check: works, but can be faster or smoother", pal().warn),
+                        Level::Fail => ("Setup check: fix this before creating a phone", pal().err),
                     };
                     status_dot(ui, c);
-                    ui.label(RichText::new(title).size(16.0).strong());
+                    ui.label(RichText::new(title).size(fs(16.0)).strong().family(bold()));
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                         if !all && ui.small_button("Hide").on_hover_text("Settings & help shows it again").clicked() {
                             self.setup_hidden = true;
@@ -61,12 +60,12 @@ impl App {
                 for c in checks.iter().filter(|c| all || c.level != Level::Ok) {
                     ui.horizontal(|ui| {
                         status_dot(ui, match c.level {
-                            Level::Ok => OK,
-                            Level::Warn => WARN,
-                            Level::Fail => ERR,
+                            Level::Ok => pal().ok,
+                            Level::Warn => pal().warn,
+                            Level::Fail => pal().err,
                         });
-                        ui.label(RichText::new(c.title).strong());
-                        ui.label(RichText::new(&c.status).color(MUTED));
+                        ui.label(RichText::new(c.title).strong().family(bold()));
+                        ui.label(RichText::new(&c.status).color(pal().muted));
                         if let Some(fix) = c.fix {
                             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                                 if primary_button(ui, "Fix").on_hover_text("Asks for your password / admin rights").clicked() {

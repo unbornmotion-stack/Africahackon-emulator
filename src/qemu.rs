@@ -779,6 +779,6 @@ pub fn import_image(src: &Path, progress: impl Fn(u64, u64)) -> Result<&'static 
 /// Fetch the Houdini ARM translator matching this device's Android version.
 pub fn download_houdini(cfg: &Config) -> Result<PathBuf, String> {
     let img = cfg.catalog_image().ok_or("ARM translation is only available for the built-in Android images")?;
-    let (url, file, bytes) = img.houdini.ok_or(format!("{} has no Houdini pack; use x86 or universal APKs", img.title))?;
+    let (url, file, bytes) = img.houdini.ok_or(format!("{} cannot run ARM-only apps; use x86/universal APKs, or Android 11, 12 or 13 (ARM and ARM64 built in)", img.title))?;
     download(url, &images_dir().join(file), bytes, |_, _| {})
 }

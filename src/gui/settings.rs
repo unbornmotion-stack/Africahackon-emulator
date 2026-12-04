@@ -56,12 +56,13 @@ impl App {
             egui::Frame::new().inner_margin(egui::Margin::symmetric(24, 18)).show(ui, |ui| {
                 page_header(ui, "Settings & help", "");
                 self.setup_card(ui, true);
+                section(ui, "Appearance", |ui| self.appearance_settings(ui));
 
                 section(ui, "This computer", |ui| {
                     let h = self.host.clone();
                     ui.label(format!("{} cores · {} RAM ({} free)", h.cores, fmt_mb(h.total_mb), fmt_mb(h.avail_mb)));
                     ui.horizontal(|ui| {
-                        status_dot(ui, if h.accel_ok { OK } else { WARN });
+                        status_dot(ui, if h.accel_ok { pal().ok } else { pal().warn });
                         ui.label(format!("Acceleration: {}", h.accel));
                     });
                 });
@@ -75,7 +76,7 @@ impl App {
                     ];
                     egui::Grid::new("folders").num_columns(2).spacing([12.0, 6.0]).show(ui, |ui| {
                         for (k, p) in rows {
-                            ui.label(RichText::new(k).color(MUTED));
+                            ui.label(RichText::new(k).color(pal().muted));
                             if ui.link(p.to_string_lossy()).clicked() {
                                 let _ = std::fs::create_dir_all(&p);
                                 platform::open(&p.to_string_lossy());
@@ -87,14 +88,14 @@ impl App {
 
                 section(ui, "Engine", |ui| {
                     ui.label(RichText::new(self.tools_info.clone().unwrap_or_default()).monospace().small());
-                    ui.label(RichText::new("Override with the QEMU_BIN, QEMU_IMG and ADB environment variables.").small().color(MUTED));
+                    ui.label(RichText::new("Override with the QEMU_BIN, QEMU_IMG and ADB environment variables.").small().color(pal().muted));
                 });
 
                 section(ui, "Updates", |ui| {
                     ui.label(format!("You have AfricaHackOn {}", env!("CARGO_PKG_VERSION")));
                     match github_repo() {
                         None => {
-                            ui.label(RichText::new("This build has no update source configured.").small().color(MUTED));
+                            ui.label(RichText::new("This build has no update source configured.").small().color(pal().muted));
                         }
                         Some(repo) => {
                             ui.horizontal(|ui| {
@@ -113,17 +114,17 @@ impl App {
                             match &self.update {
                                 Some(Ok(Some((tag, url)))) => {
                                     ui.horizontal(|ui| {
-                                        badge(ui, &format!("{tag} available"), OK);
+                                        badge(ui, &format!("{tag} available"), pal().ok);
                                         if primary_button(ui, "Open download page").clicked() {
                                             platform::open(url);
                                         }
                                     });
                                 }
                                 Some(Ok(None)) => {
-                                    ui.label(RichText::new("You are up to date.").color(OK));
+                                    ui.label(RichText::new("You are up to date.").color(pal().ok));
                                 }
                                 Some(Err(e)) => {
-                                    ui.label(RichText::new(e).small().color(ERR));
+                                    ui.label(RichText::new(e).small().color(pal().err));
                                 }
                                 None => {}
                             }
@@ -137,19 +138,19 @@ impl App {
                         ("Intercept HTTPS", "Start Burp on 127.0.0.1:8080, open the 🔒 Proxy & CA tool, Apply proxy 10.0.2.2:8080, then Install as system CA."),
                         ("Use adb / Frida / objection", "adb connect 127.0.0.1:<ADB port> (shown in Device info). The device is rooted: adb shell su."),
                         ("Static analysis", "Apps tool > Pull APK copies the installed APK to Documents/AfricaHackOn/apks for jadx, apktool or MobSF."),
-                        ("App says 'not installed' / INSTALL_FAILED_NO_MATCHING_ABIS", "The APK is ARM-only. Enable ARM apps (Apps tool) on Android 7.1-9."),
-                        ("Laptop is slow", "Use the Light or Standard tier, the Learner Phone profile and Android 7.1-9. Close the browser while testing."),
+                        ("App says 'not installed' / INSTALL_FAILED_NO_MATCHING_ABIS", "The APK is ARM-only. Use Android 11, 12 or 13: they run ARM and ARM64 apps out of the box."),
+                        ("Laptop is slow", "Use the Light or Standard tier, the Learner Phone profile and Android 10. Close the browser while testing."),
                     ] {
-                        ui.label(RichText::new(q).strong());
-                        ui.label(RichText::new(a).small().color(MUTED));
+                        ui.label(RichText::new(q).strong().family(bold()));
+                        ui.label(RichText::new(a).small().color(pal().muted));
                         ui.add_space(4.0);
                     }
                 });
 
                 section(ui, "About", |ui| {
                     ui.label(format!("AfricaHackOn {} - a lightweight Android emulator for mobile security learning.", env!("CARGO_PKG_VERSION")));
-                    ui.label(RichText::new("Free software (GPL-3.0-or-later). Built with QEMU, Android-x86, BlissOS, adb and egui.").small().color(MUTED));
-                    ui.label(RichText::new("Only test apps and systems you are allowed to test.").small().color(WARN));
+                    ui.label(RichText::new("Free software (GPL-3.0-or-later). Built with QEMU, Android-x86, BlissOS, adb and egui.").small().color(pal().muted));
+                    ui.label(RichText::new("Only test apps and systems you are allowed to test.").small().color(pal().warn));
                 });
             });
         });
@@ -157,9 +158,9 @@ impl App {
 }
 
 fn section(ui: &mut egui::Ui, title: &str, add: impl FnOnce(&mut egui::Ui)) {
-    egui::Frame::new().fill(CARD_BG).corner_radius(10).inner_margin(egui::Margin::same(14)).show(ui, |ui| {
+    surface().show(ui, |ui| {
         ui.set_width(ui.available_width());
-        ui.label(RichText::new(title).size(16.0).strong());
+        ui.label(RichText::new(title).size(fs(17.0)).family(bold()));
         ui.add_space(4.0);
         add(ui);
     });

@@ -40,7 +40,7 @@ USAGE:
 
 START OPTIONS:
     --name NAME          device name                   [default: android-x86 if it exists, else default]
-    --image ID           Android version (see: images) [default: android-x86-7.1]
+    --image ID           Android version (see: images) [default: android-10]  
     --profile ID         device model (see: profiles)  [default: learner]
     --gpu                GPU graphics via virgl (Linux)
     --iso ISO            boot an Android-x86 ISO (persistent /data disk)

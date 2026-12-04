@@ -92,19 +92,19 @@ impl App {
             ui.set_width(760.0);
             // header with steps
             ui.horizontal(|ui| {
-                ui.label(RichText::new("New device").size(20.0).strong());
+                ui.label(RichText::new("New device").size(fs(20.0)).strong().family(bold()));
                 ui.add_space(20.0);
                 for (i, s) in STEPS.iter().enumerate() {
                     let (col, txt) = if i == w.step {
-                        (ACCENT, RichText::new(format!("{} {s}", i + 1)).strong())
+                        (pal().accent, RichText::new(format!("{} {s}", i + 1)).strong().family(bold()))
                     } else if i < w.step {
-                        (OK, RichText::new(format!("✔ {s}")))
+                        (pal().ok, RichText::new(format!("✔ {s}")))
                     } else {
-                        (MUTED, RichText::new(format!("{} {s}", i + 1)))
+                        (pal().muted, RichText::new(format!("{} {s}", i + 1)))
                     };
                     ui.label(txt.color(col));
                     if i < 2 {
-                        ui.label(RichText::new("›").color(MUTED));
+                        ui.label(RichText::new("›").color(pal().muted));
                     }
                 }
             });
@@ -119,12 +119,12 @@ impl App {
                 if ui.button("Cancel").clicked() {
                     close = true;
                 }
-                ui.label(RichText::new(self.wizard_summary(&w)).small().color(MUTED));
+                ui.label(RichText::new(self.wizard_summary(&w)).small().color(pal().muted));
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                     if w.step < 2 {
                         let ok = w.step != 0 || !w.own_disk || !w.base.trim().is_empty();
                         if ui
-                            .add_enabled(ok, egui::Button::new(RichText::new("Next  ›").strong()).fill(ACCENT).min_size(egui::vec2(90.0, 30.0)))
+                            .add_enabled(ok, egui::Button::new(RichText::new("Next  ›").family(bold()).color(egui::Color32::WHITE)).fill(BUTTON_RED).corner_radius(9).min_size(egui::vec2(96.0, 34.0)))
                             .clicked()
                         {
                             w.step += 1;
@@ -173,7 +173,7 @@ impl App {
     // -------------------------------------------------------- step 1
 
     fn step_image(&mut self, ui: &mut egui::Ui, w: &mut Wizard, browse: &mut Option<Purpose>) {
-        ui.label(RichText::new("Choose the Android version. Each one is downloaded once and shared by all your devices.").color(MUTED));
+        ui.label(RichText::new("Choose the Android version. Each one is downloaded once and shared by all your devices.").color(pal().muted));
         ui.add_space(6.0);
         let mut changed = false;
         let rec = catalog::recommended_image(self.host.total_mb, self.host.accel_ok);
@@ -182,25 +182,26 @@ impl App {
             let ready = qemu::image_ready(img);
             let r = card(ui, sel, ui.available_width() - 28.0, |ui| {
                 ui.horizontal(|ui| {
-                    ui.label(RichText::new(img.title).size(16.0).strong());
-                    ui.label(RichText::new(format!("API {}", img.api)).color(MUTED));
+                    version_tile(ui, img.version, img.api, 30.0);
+                    ui.label(RichText::new(img.title).size(fs(17.0)).family(bold()));
+                    ui.label(RichText::new(format!("API {}", img.api)).color(pal().muted));
                     match img.stability {
-                        Stability::Tested => badge(ui, "Tested", OK),
-                        Stability::Experimental => badge(ui, "Experimental", WARN),
+                        Stability::Tested => badge(ui, "Tested", pal().ok),
+                        Stability::Experimental => badge(ui, "Experimental", pal().warn),
                     }
                     if i == rec {
-                        badge(ui, "Recommended", ACCENT);
+                        badge(ui, "Recommended", pal().accent);
                     }
                     if !self.host.accel_ok && img.family == catalog::Family::Bliss {
-                        badge(ui, "Too slow without KVM", WARN);
+                        badge(ui, "Too slow without KVM", pal().warn);
                     }
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                         if ready {
-                            ui.label(RichText::new("✔ Downloaded").color(OK));
+                            ui.label(RichText::new("✔ Downloaded").color(pal().ok));
                         } else if let Some((a, b)) = self.downloads.get(img.id) {
                             ui.add(egui::ProgressBar::new(*a as f32 / (*b).max(1) as f32).desired_width(300.0).text(self.dl_label(img.id)));
                         } else {
-                            ui.label(RichText::new(format!("{} download", fmt_bytes(img.bytes))).color(MUTED));
+                            ui.label(RichText::new(format!("{} download", fmt_bytes(img.bytes))).color(pal().muted));
                         }
                     });
                 });
@@ -214,11 +215,11 @@ impl App {
                         } else if img.houdini.is_some() {
                             " · ARM apps"
                         } else {
-                            ""
+                            " · x86 apps only (ARM-only apps: use 11-13)"
                         }
                     ))
                     .small()
-                    .color(MUTED),
+                    .color(pal().muted),
                 );
                 ui.label(RichText::new(img.summary).small());
             });
@@ -230,11 +231,11 @@ impl App {
             ui.add_space(4.0);
         }
         let r = card(ui, w.own_disk, ui.available_width() - 28.0, |ui| {
-            ui.label(RichText::new("Own disk image (advanced)").strong());
+            ui.label(RichText::new("Own disk image (advanced)").strong().family(bold()));
             ui.label(
                 RichText::new("Boot an existing Android-x86 / BlissOS disk image (.img or .qcow2). The original file is never modified.")
                     .small()
-                    .color(MUTED),
+                    .color(pal().muted),
             );
         });
         if r.clicked() {
@@ -268,7 +269,7 @@ impl App {
 
     fn step_device(&mut self, ui: &mut egui::Ui, w: &mut Wizard) {
         ui.horizontal(|ui| {
-            ui.label(RichText::new("Choose a device model. This sets the screen size and density.").color(MUTED));
+            ui.label(RichText::new("Choose a device model. This sets the screen size and density.").color(pal().muted));
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                 ui.selectable_value(&mut w.kind, Kind::Tablet, "Tablets");
                 ui.selectable_value(&mut w.kind, Kind::Phone, "Phones");
@@ -281,9 +282,9 @@ impl App {
             let mut n = 0;
             for (i, p) in PROFILES.iter().enumerate().filter(|(_, p)| p.kind == w.kind) {
                 let r = card(ui, w.profile == Some(i), col_w - 24.0, |ui| {
-                    ui.label(RichText::new(p.maker).small().color(MUTED));
-                    ui.label(RichText::new(p.name).strong());
-                    ui.label(RichText::new(format!("{}×{} · {} dpi · {}\"", p.width, p.height, p.dpi, p.inches)).small().color(MUTED));
+                    ui.label(RichText::new(p.maker).small().color(pal().muted));
+                    ui.label(RichText::new(p.name).strong().family(bold()));
+                    ui.label(RichText::new(format!("{}×{} · {} dpi · {}\"", p.width, p.height, p.dpi, p.inches)).small().color(pal().muted));
                 });
                 if r.clicked() {
                     picked = Some(Some(i));
@@ -294,9 +295,9 @@ impl App {
                 }
             }
             let r = card(ui, w.profile.is_none(), col_w - 24.0, |ui| {
-                ui.label(RichText::new("Any size").small().color(MUTED));
-                ui.label(RichText::new("Custom").strong());
-                ui.label(RichText::new("Set your own resolution").small().color(MUTED));
+                ui.label(RichText::new("Any size").small().color(pal().muted));
+                ui.label(RichText::new("Custom").strong().family(bold()));
+                ui.label(RichText::new("Set your own resolution").small().color(pal().muted));
             });
             if r.clicked() {
                 picked = Some(None);
@@ -324,7 +325,7 @@ impl App {
         let probe = qemu::Config { resolution: format!("{} x {}", w.cw, w.ch), dpi: w.cdpi, ..Default::default() };
         if let Some((gw, gh, gd)) = probe.guest_mode() {
             if (gw, gh) != (w.cw, w.ch) {
-                ui.label(RichText::new(format!("Shown at {gw}×{gh} @ {gd} dpi (same layout, fewer pixels - keeps it fast).")).small().color(MUTED));
+                ui.label(RichText::new(format!("Shown at {gw}×{gh} @ {gd} dpi (same layout, fewer pixels - keeps it fast).")).small().color(pal().muted));
             }
         }
     }
@@ -335,24 +336,24 @@ impl App {
         let host_total = self.host.total_mb;
         let min_ram = if w.own_disk { 1024 } else { IMAGES[w.image].min_ram_mb };
         let rec = catalog::recommended_tier(Some(host_total), min_ram);
-        ui.label(RichText::new("Performance").strong());
+        ui.label(RichText::new("Performance").strong().family(bold()));
         ui.horizontal_wrapped(|ui| {
             let cw = (ui.available_width() - 70.0) / 4.0;
             for (i, t) in TIERS.iter().enumerate() {
                 let too_big = host_total > 0 && t.memory_mb as u64 > host_total * 3 / 4;
                 let r = card(ui, !w.custom_hw && w.tier == i, cw - 24.0, |ui| {
                     ui.horizontal(|ui| {
-                        ui.label(RichText::new(t.name).strong());
+                        ui.label(RichText::new(t.name).strong().family(bold()));
                         if i == rec {
-                            badge(ui, "Best fit", OK);
+                            badge(ui, "Best fit", pal().ok);
                         }
                     });
                     ui.label(format!("{} · {} vCPU", fmt_mb(t.memory_mb as u64), t.cpus));
-                    ui.label(RichText::new(format!("for {}", t.for_hosts)).small().color(MUTED));
+                    ui.label(RichText::new(format!("for {}", t.for_hosts)).small().color(pal().muted));
                     if too_big {
-                        ui.label(RichText::new("too big for this PC").small().color(ERR));
+                        ui.label(RichText::new("too big for this PC").small().color(pal().err));
                     } else if t.memory_mb < min_ram {
-                        ui.label(RichText::new("below image minimum").small().color(WARN));
+                        ui.label(RichText::new("below image minimum").small().color(pal().warn));
                     }
                 });
                 if r.clicked() {
@@ -371,10 +372,10 @@ impl App {
             });
         });
         if host_total > 0 && w.memory as u64 * 2 > host_total {
-            ui.colored_label(WARN, format!("This uses more than half of your {} RAM - close other programs while it runs.", fmt_mb(host_total)));
+            ui.colored_label(pal().warn, format!("This uses more than half of your {} RAM - close other programs while it runs.", fmt_mb(host_total)));
         }
         if w.memory < min_ram {
-            ui.colored_label(WARN, format!("This Android version needs at least {}.", fmt_mb(min_ram as u64)));
+            ui.colored_label(pal().warn, format!("This Android version needs at least {}.", fmt_mb(min_ram as u64)));
         }
         ui.add_space(8.0);
 
@@ -398,7 +399,9 @@ impl App {
             let has_arm = !w.own_disk && IMAGES[w.image].houdini.is_some();
             ui.label("ARM apps");
             if !w.own_disk && IMAGES[w.image].arm_builtin {
-                ui.label(RichText::new("✔ Built in (armeabi-v7a and arm64-v8a)").color(OK));
+                ui.label(RichText::new("✔ Built in (armeabi-v7a and arm64-v8a)").color(pal().ok));
+            } else if !has_arm && !w.own_disk {
+                ui.label(RichText::new("Not available on this version: ARM-only apps need Android 11, 12 or 13").color(pal().muted));
             } else {
                 ui.add_enabled_ui(has_arm, |ui| {
                     ui.checkbox(&mut w.arm, "Run ARM-only apps (Intel Houdini, downloaded once)")
@@ -410,7 +413,7 @@ impl App {
             ui.label("ADB port");
             ui.horizontal(|ui| {
                 ui.add(egui::DragValue::new(&mut w.adb_port).range(1024..=65000));
-                ui.label(RichText::new(format!("adb connect 127.0.0.1:{}", w.adb_port)).small().monospace().color(MUTED));
+                ui.label(RichText::new(format!("adb connect 127.0.0.1:{}", w.adb_port)).small().monospace().color(pal().muted));
             });
             ui.end_row();
 
@@ -420,7 +423,7 @@ impl App {
                     if ui.button("Add APK...").clicked() {
                         *browse = Some(Purpose::WizardApk);
                     }
-                    ui.label(RichText::new("installed automatically on first boot (or drop them here)").small().color(MUTED));
+                    ui.label(RichText::new("installed automatically on first boot (or drop them here)").small().color(pal().muted));
                 });
                 let mut remove = None;
                 for (i, a) in w.apks.iter().enumerate() {

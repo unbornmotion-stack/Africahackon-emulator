@@ -33,6 +33,7 @@ install -Dm755 "$BIN"                                  "$PKG/usr/bin/africahacko
 install -Dm644 packaging/linux/africahackon.desktop   "$PKG/usr/share/applications/africahackon.desktop"
 install -Dm644 assets/icon.png                        "$PKG/usr/share/icons/hicolor/256x256/apps/africahackon.png"
 install -Dm644 packaging/linux/copyright              "$PKG/usr/share/doc/africahackon/copyright"
+install -Dm644 assets/fonts/LICENSE-Lato.txt          "$PKG/usr/share/doc/africahackon/LICENSE-Lato-font.txt"
 install -Dm755 packaging/linux/postinst               "$PKG/DEBIAN/postinst"
 install -Dm644 packaging/linux/70-africahackon-kvm.rules "$PKG/usr/lib/udev/rules.d/70-africahackon-kvm.rules"
 SIZE=$(du -sk "$PKG/usr" | cut -f1)
@@ -48,7 +49,7 @@ Depends: libc6 (>= $GLIBC), libgcc-s1, qemu-system-x86, qemu-utils, adb, curl, l
 Recommends: qemu-system-modules-opengl, acl, xdg-utils
 Homepage: $HOMEPAGE
 Description: Lightweight Android emulator for mobile app security learning
- AfricaHackOn runs Android 7.1 (Android-x86) and 11/13 (BlissOS) in
+ AfricaHackOn runs Android 10 (Android-x86) and 11, 12, 13 (BlissOS) in
  QEMU/KVM with a small native GUI: phone and tablet profiles, low-RAM
  hardware tiers, drag & drop APKs, ARM apps, HTTP proxy and Burp/mitmproxy
  system CAs for traffic analysis, APK pull for static analysis, snapshots
