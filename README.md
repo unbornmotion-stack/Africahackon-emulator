@@ -9,7 +9,7 @@ built for laptops where Genymotion or Android Studio are too heavy.<br>
 </p>
 
 <p align="center">
-<a href="https://github.com/unbornmotion-stack/africahackon-emulator/releases/latest"><b>⬇ Download the latest release</b></a>
+<a href="https://github.com/unbornmotion-stack/Africahackon-emulator/releases/latest"><b>⬇ Download the latest release</b></a>
 </p>
 
 <p align="center">
@@ -28,7 +28,7 @@ Ubuntu 22.04 and Ubuntu 24.04.
 ### Kali Linux / Debian / Ubuntu: one-line install (recommended)
 Open a terminal and paste:
 ```sh
-curl -fsSL https://raw.githubusercontent.com/unbornmotion-stack/africahackon-emulator/main/install.sh | sh
+curl -fsSL https://raw.githubusercontent.com/unbornmotion-stack/Africahackon-emulator/main/install.sh | sh
 ```
 Type your password when asked. The installer:
 1. checks your computer is supported,
@@ -38,7 +38,7 @@ Type your password when asked. The installer:
 5. opens AfricaHackOn.
 
 ### Kali Linux / Debian / Ubuntu: .deb file
-1. Download **`africahackon_amd64.deb`** from [Releases](https://github.com/unbornmotion-stack/africahackon-emulator/releases/latest).
+1. Download **`africahackon_amd64.deb`** from [Releases](https://github.com/unbornmotion-stack/Africahackon-emulator/releases/latest).
 2. In a terminal, go to the folder you saved it in (usually Downloads) and install it:
    ```sh
    cd ~/Downloads
@@ -53,7 +53,7 @@ africahackon doctor --fix
 ```
 
 ### Windows 10 / 11: .exe installer
-1. Download **`AfricaHackOn-Setup.exe`** from [Releases](https://github.com/unbornmotion-stack/africahackon-emulator/releases/latest).
+1. Download **`AfricaHackOn-Setup.exe`** from [Releases](https://github.com/unbornmotion-stack/Africahackon-emulator/releases/latest).
 2. Double-click it. The installer is not code-signed yet, so if SmartScreen warns, click *More info → Run anyway*.
 3. Keep **Windows Hypervisor Platform** ticked (it makes Android fast), click *Install*, and **restart Windows if asked**
    (acceleration only starts working after the restart). QEMU and adb are included; nothing else to install.
@@ -170,7 +170,7 @@ africahackon snapshot create clean | snapshot apply clean | clone | list | stop
 
 ## Develop
 ```sh
-git clone https://github.com/unbornmotion-stack/africahackon-emulator.git
+git clone https://github.com/unbornmotion-stack/Africahackon-emulator.git
 cd africahackon-emulator
 code .                                   # VS Code: accept the recommended extensions
 cargo run --release                      # GUI

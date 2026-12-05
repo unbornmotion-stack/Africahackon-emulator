@@ -1,6 +1,6 @@
 #!/bin/sh
 # AfricaHackOn one-line installer for Kali / Debian / Ubuntu (64-bit PCs):
-#   curl -fsSL https://raw.githubusercontent.com/unbornmotion-stack/africahackon-emulator/main/install.sh | sh
+#   curl -fsSL https://raw.githubusercontent.com/unbornmotion-stack/Africahackon-emulator/main/install.sh | sh
 #
 # Downloads the latest release .deb from GitHub and installs it with apt (which
 # also installs QEMU, adb and curl), checks the computer is ready and opens the app.
@@ -8,7 +8,7 @@
 #   AFRICAHACKON_DEB=/path/file.deb   install this file instead of downloading
 #   AFRICAHACKON_NO_LAUNCH=1          do not open the app at the end
 set -eu
-REPO="unbornmotion-stack/africahackon-emulator"
+REPO="unbornmotion-stack/Africahackon-emulator"
 URL="https://github.com/$REPO/releases/latest/download/africahackon_amd64.deb"
 
 say()  { printf '\033[1;32m==>\033[0m %s\n' "$*"; }

@@ -3,7 +3,7 @@
 # version's CHANGELOG section. Used by .github/workflows/release.yml.
 set -eu
 VER=$1
-REPO=unbornmotion-stack/africahackon-emulator
+REPO=unbornmotion-stack/Africahackon-emulator
 cat <<NOTES
 ## Install
 

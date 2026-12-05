@@ -4,7 +4,7 @@ version = "1.4.1"
 edition = "2021"
 description = "AfricaHackOn - lightweight QEMU Android emulator for mobile security learning"
 license = "GPL-3.0-or-later"
-repository = "https://github.com/unbornmotion-stack/africahackon-emulator"
+repository = "https://github.com/unbornmotion-stack/Africahackon-emulator"
 
 [[bin]]
 name = "africahackon"
